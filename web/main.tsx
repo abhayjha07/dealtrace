@@ -3,7 +3,16 @@ import Analysis from "./Analysis";
 import { useState, useEffect, useRef, type FormEvent } from "react";
 import { createRoot } from "react-dom/client";
 import {
-  Layers,
+  PanelLeft,
+  Sun,
+  Moon,
+  LayoutDashboard,
+  Table2,
+  ChartNoAxesCombined,
+  BrainCircuit,
+  FlaskConical,
+  FolderKanban,
+  ScanLine,
   Search,
   ChevronLeft,
   ChevronRight,
@@ -39,7 +48,7 @@ function Importer({
   done,
 }: {
   close: () => void;
-  done: (s: string) => void;
+  done: (s: string, b: string) => void;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
@@ -62,6 +71,7 @@ function Importer({
           " deals · " +
           r.events +
           " events",
+        r.batch_id,
       );
     } catch (e) {
       fail((e as Error).message);
@@ -116,12 +126,14 @@ function Importer({
 }
 type Choose = (id: string) => void;
 function Pipeline({
+  batch,
   cut,
   id,
   choose,
   load,
 }: {
   cut: string;
+  batch: string;
   id: string;
   choose: Choose;
   load: () => void;
@@ -133,6 +145,7 @@ function Pipeline({
     "/opportunities?" +
       new URLSearchParams({
         q,
+        batch,
         stage,
         page: String(page),
         size: "6",
@@ -239,11 +252,13 @@ function Review({
   cut,
   at,
   change,
+  generated,
 }: {
   id: string;
   cut: string;
   at: string;
   change: Choose;
+  generated: boolean;
 }) {
   const { data, status } = useData<Timeline>(
     "/opportunities/" + id + "/timeline?as_of=" + encodeURIComponent(at),
@@ -261,7 +276,11 @@ function Review({
       <main id="review">
         <div className="row">
           <span className="kicker">Deal Autopsy　/　{id}</span>
-          {data?.is_demo && <small>Fictional demo</small>}
+          {data?.is_demo && (
+            <small>
+              {generated ? "Generated · Fictional" : "Fictional demo"}
+            </small>
+          )}
         </div>
         <h1>
           {data
@@ -418,96 +437,315 @@ function Review({
     </>
   );
 }
+import {
+  Business,
+  Catalog,
+  INDIA,
+  DEMO,
+  label,
+  type Sources,
+  type Scope,
+} from "./Business";
+import { Lab } from "./Lab";
+import "./shell.css";
+const nav = [
+  ["Overview", LayoutDashboard],
+  ["Opportunities", Table2],
+  ["Deal Autopsy", ScanLine],
+  ["Analytics", ChartNoAxesCombined],
+  ["AI Analyst", BrainCircuit],
+  ["Model Lab", FlaskConical],
+  ["Data Sources", FolderKanban],
+] as const;
 function App() {
-  const [id, choose] = useState(""),
+  const { data, status } = useData<Sources>("/sources");
+  return data ? <Shell initial={data} /> : status;
+}
+function Shell({ initial }: { initial: Sources }) {
+  const [sources, replace] = useState(initial);
+  const generated = initial.history.some((b) => b.id === INDIA);
+  const [page, setPage] = useState(generated ? "Overview" : "Deal Autopsy"),
+    [batch, setBatch] = useState(generated ? INDIA : ""),
+    [id, choose] = useState(""),
     [cut, setCut] = useState(""),
     [now, refresh] = useState(new Date().toISOString()),
     [modal, open] = useState(false),
     [notice, tell] = useState(""),
     [busy, set] = useState(false);
+  const [dark, theme] = useState(localStorage.theme === "dark"),
+    [mini, collapse] = useState(false),
+    [query, search] = useState("");
+  const [scope, setScope] = useState<Scope>(() =>
+    JSON.parse(localStorage.getItem("filters-" + batch) || "{}"),
+  );
+  const palette = useRef<HTMLDialogElement>(null);
+  function command() {
+    search("");
+    palette.current?.showModal();
+  }
+  useEffect(() => {
+    const listener = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        command();
+      }
+    };
+    window.addEventListener("keydown", listener);
+    return () => window.removeEventListener("keydown", listener);
+  }, []);
+  useEffect(() => {
+    document.documentElement.dataset.theme = dark ? "dark" : "light";
+    localStorage.theme = dark ? "dark" : "light";
+  }, [dark]);
+  function update(v: Scope) {
+    setScope(v);
+    localStorage.setItem("filters-" + batch, JSON.stringify(v));
+  }
   function change(v: string) {
     setCut(v);
     refresh(new Date().toISOString());
     tell("");
     open(false);
   }
+  function switchBatch(b: string) {
+    setBatch(b);
+    choose("");
+    change("");
+    setScope(JSON.parse(localStorage.getItem("filters-" + b) || "{}"));
+  }
+  function go(p: string) {
+    if (cut) return;
+    setPage(p);
+    tell("");
+    window.scrollTo(0, 0);
+    palette.current?.close();
+  }
+  function inspect(key: string) {
+    choose(key);
+    go("Deal Autopsy");
+  }
+  async function finish(message: string, b: string) {
+    switchBatch(b);
+    go("Deal Autopsy");
+    tell(message);
+    replace(await api("/sources"));
+  }
   async function load() {
     set(true);
     try {
       const r = await api("/demo", { method: "POST" });
-      change("");
-      choose("D101");
-      tell(
+      await finish(
         r.duplicate ? "Fictional demo already loaded" : "Fictional demo loaded",
+        generated ? DEMO : "",
       );
+      choose("D101");
     } catch (e) {
       tell((e as Error).message);
     } finally {
       set(false);
     }
   }
+  const source = generated ? batch : batch || sources.history[0]?.id || DEMO;
+  const scopePage = !["Data Sources", "Model Lab"].includes(page);
+  const allowed = nav.filter(([v]) => !cut || v === "Deal Autopsy");
   return (
-    <>
-      <header inert={busy}>
-        <div className="brand">
-          <Layers />
-          DealTrace
+    <div className={"shell " + (mini ? "mini" : "")}>
+      <nav>
+        <div className="word">
+          <svg viewBox="0 0 36 36" aria-label="DealTrace mark">
+            <path
+              fill="#ff6037"
+              d="M3 3h14a15 15 0 0 1 0 30H3l7-9h7a6 6 0 0 0 0-12H3z"
+            />
+            <path fill="currentColor" d="M3 15h16l-5 6H3z" />
+          </svg>
+          <b>DealTrace</b>
         </div>
-        <span>Sales operations</span>
-        {!cut ? (
-          <button className="primary" onClick={() => open(true)}>
-            <Upload /> Import CSV
+        <div className="navlabel">Workspace</div>
+        {allowed.map(([name, Icon]) => (
+          <button
+            title={name}
+            key={name}
+            aria-pressed={page === name}
+            onClick={() => go(name)}
+          >
+            <Icon />
+            <span>{name}</span>
           </button>
-        ) : (
-          <button onClick={() => change("")}>Return to latest</button>
-        )}
-      </header>
-      {(notice || busy) && (
-        <div role="status">{busy ? "Loading demo…" : notice}</div>
-      )}
-      <div className="workspace" inert={busy}>
-        <Pipeline
-          key={now + cut}
-          cut={cut}
-          id={id}
-          choose={(v) => {
-            choose(v);
-            if (id && innerWidth < 800)
-              requestAnimationFrame(() =>
-                document.getElementById("review")?.scrollIntoView(),
-              );
-          }}
-          load={load}
-        />
-        {id ? (
-          <Review
-            key={JSON.stringify([id, now, cut])}
-            id={id}
-            cut={cut}
-            at={cut || now}
-            change={change}
-          />
-        ) : (
-          <main>
-            <h1>Review a deal</h1>
-            <p>Load the fictional demo or import CRM records to get started.</p>
-            <button className="primary" onClick={load}>
-              Load demo
+        ))}
+        <div className="navfoot">
+          <div className="navlabel">Environment</div>
+          <span className="local">●　Local workspace</span>
+        </div>
+      </nav>
+      <div className="surface">
+        <header inert={busy}>
+          <button
+            className="collapse"
+            title="Toggle sidebar"
+            onClick={() => collapse(!mini)}
+          >
+            <PanelLeft />
+          </button>
+          <b>{page}</b>
+          <button className="command" onClick={command}>
+            <Search /> <span>Search　⌘ K</span>
+          </button>
+          <button title="Toggle theme" onClick={() => theme(!dark)}>
+            {dark ? <Sun /> : <Moon />}
+          </button>
+          {!cut ? (
+            <button className="primary" onClick={() => open(true)}>
+              <Upload /> Import CSV
             </button>
-          </main>
+          ) : (
+            <button onClick={() => change("")}>Return to latest</button>
+          )}
+        </header>
+        {(notice || busy) && (
+          <div role="status">{busy ? "Loading demo…" : notice}</div>
         )}
+        <div className="content" inert={busy}>
+          <div className="row wrap heading">
+            <div>
+              <div className="kicker">
+                DealTrace　/　
+                {page === "Deal Autopsy"
+                  ? "Investigation"
+                  : "Revenue operations"}
+              </div>
+              <h1>{page === "Overview" ? "Revenue overview" : page}</h1>
+            </div>
+            {scopePage &&
+              (cut ? (
+                <small>
+                  {label(source)} · {stamp(cut)}
+                </small>
+              ) : (
+                <div className="tools">
+                  <select
+                    aria-label="Dataset"
+                    value={batch}
+                    onChange={(e) => switchBatch(e.target.value)}
+                  >
+                    {!generated && <option value="">Local pipeline</option>}
+                    {sources.history.map((b) => (
+                      <option value={b.id} key={b.id}>
+                        {label(b.id)}
+                        {b.is_demo && b.id !== INDIA && b.id !== DEMO
+                          ? " · demo"
+                          : ""}
+                      </option>
+                    ))}
+                  </select>
+                  {page !== "Deal Autopsy" && (
+                    <button
+                      onClick={() => {
+                        switchBatch(DEMO);
+                        inspect("D101");
+                      }}
+                    >
+                      D101 demo ↗
+                    </button>
+                  )}
+                </div>
+              ))}
+          </div>
+          {page === "Deal Autopsy" ? (
+            <div className="workspace">
+              <Pipeline
+                key={now + cut + batch}
+                batch={batch}
+                cut={cut}
+                id={id}
+                choose={(v) => {
+                  choose(v);
+                  if (id && innerWidth < 800)
+                    requestAnimationFrame(() =>
+                      document.getElementById("review")?.scrollIntoView(),
+                    );
+                }}
+                load={load}
+              />
+              {id ? (
+                <Review
+                  key={JSON.stringify([id, now, cut])}
+                  id={id}
+                  generated={batch === INDIA}
+                  cut={cut}
+                  at={cut || now}
+                  change={change}
+                />
+              ) : (
+                <main>
+                  <h2>Review a deal</h2>
+                  <p>
+                    Load the fictional demo or import CRM records to get
+                    started.
+                  </p>
+                  <button className="primary" onClick={load}>
+                    Load demo
+                  </button>
+                </main>
+              )}
+            </div>
+          ) : page === "Data Sources" ? (
+            <Catalog sources={sources} load={load} upload={() => open(true)} />
+          ) : page === "Model Lab" ? (
+            <Lab />
+          ) : (
+            <Business
+              page={page}
+              batch={source}
+              scope={scope}
+              update={update}
+              inspect={inspect}
+              go={go}
+              at={now}
+            />
+          )}
+        </div>
       </div>
       {modal && (
         <Importer
           close={() => open(false)}
-          done={(s) => {
-            change("");
-            choose("");
-            tell(s);
-          }}
+          done={(s, b) => finish(s, generated ? b : "")}
         />
       )}
-    </>
+      <dialog ref={palette}>
+        <input
+          autoFocus
+          aria-label="Search commands"
+          placeholder="Go to workspace or find deal…"
+          value={query}
+          onChange={(e) => search(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" && query && !cut) {
+              update({ q: query });
+              go("Opportunities");
+            }
+          }}
+        />
+        {allowed
+          .filter(([v]) => v.toLowerCase().includes(query.toLowerCase()))
+          .map(([v]) => (
+            <button key={v} onClick={() => go(v)}>
+              {v}
+            </button>
+          ))}
+        {query && !cut && (
+          <button
+            onClick={() => {
+              update({ q: query });
+              go("Opportunities");
+            }}
+          >
+            Find “{query}” in {label(source)}
+          </button>
+        )}
+        {cut && <p>Return to latest to search other workspaces.</p>}
+      </dialog>
+    </div>
   );
 }
 createRoot(document.getElementById("root")!).render(<App />);
