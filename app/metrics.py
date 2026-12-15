@@ -4,12 +4,12 @@ from datetime import date
 from typing import Literal
 
 import sqlalchemy as sa
-from pydantic import AwareDatetime, BaseModel, Field
+from pydantic import AwareDatetime, BaseModel, Field, model_validator
 
 from .history import INDIA, VISIBLE
 
 DIMS = ("industry", "product", "team", "rep", "region", "channel", "stage")
-GROUPS = (*DIMS, "month", "quarter", "band", "age", "reason", "outcome")
+GROUPS = (*DIMS, "month", "quarter", "band", "age", "reason", "outcome", "cycle_bucket")
 
 
 class Filters(BaseModel):
@@ -30,25 +30,40 @@ class Filters(BaseModel):
     band: str = ""
     age: str = ""
     reason: str = ""
+    cycle_bucket: str = ""
     minimum: float = Field(0, ge=0, allow_inf_nan=False)
     maximum: float | None = Field(None, ge=0, allow_inf_nan=False)
     q: str = ""
     page: int = Field(1, ge=1, le=100000)
+    page_size: int = Field(25, ge=1, le=100)
     sort: Literal["amount", "opened", "idle", "name", "stage", "id"] = "opened"
     descending: bool = True
     days: int = Field(14, ge=1, le=3650)
     stalled: bool = False
     incomplete: bool = False
 
+    @model_validator(mode="after")
+    def check_ranges(self):
+        if self.start and self.end and self.start > self.end:
+            raise ValueError("Start date must precede or equal end date.")
+        if self.maximum is not None and self.maximum < self.minimum:
+            raise ValueError("Maximum amount must be at least minimum amount.")
+        return self
+
 
 def population(f):
     # Identifiers come only from the fixed dimension list and validated sort enum.
     where = ["true"]
     params = f.model_dump()
-    params.update(cutoff=f.as_of, skip=(f.page - 1) * 25)
+    params.update(cutoff=f.as_of, skip=(f.page - 1) * f.page_size)
     for key in GROUPS:
         if params[key]:
-            where.append(f"coalesce({key},'Unknown')=:{key}")
+            if key == "outcome" and params[key] == "open":
+                where.append("outcome is null")
+            elif key == "outcome" and params[key] == "closed":
+                where.append("outcome is not null")
+            else:
+                where.append(f"coalesce({key},'Unknown')=:{key}")
     if f.start:
         where.append("opened::date >= :start")
     if f.end:
@@ -82,6 +97,12 @@ def population(f):
     case when closed is not null then 'Closed' when changed is null then null when :cutoff-changed<interval '14 days' then '00–13d' when :cutoff-changed<interval '30 days' then '14–29d' else '30d+' end age,
     floor(extract(epoch from (:cutoff-touched))/86400)::int idle,
     extract(epoch from (closed-opened))/86400 cycle,
+    case when closed is null then null
+        when extract(epoch from (closed-opened))/86400 <= 30 then '1 · 0–30d'
+        when extract(epoch from (closed-opened))/86400 <= 60 then '2 · 31–60d'
+        when extract(epoch from (closed-opened))/86400 <= 90 then '3 · 61–90d'
+        when extract(epoch from (closed-opened))/86400 <= 120 then '4 · 91–120d'
+        else '5 · 121d+' end cycle_bucket,
     amount is null or stage is null or name is null or (p.id is not null and (p.authority is null or p.budget is null or p.competition is null)) missing
     from observations o left join opening_profiles p on p.id=o.id
     and p.source_event=o.first_id),
@@ -93,7 +114,7 @@ def population(f):
 def statement(f, records=False):
     sql, params = population(f)
     if records:
-        sql += f"""select *,count(*) over() total from population order by {f.sort} {"desc" if f.descending else "asc"} nulls last,id limit 25 offset :skip"""
+        sql += f"""select *,count(*) over() total from population order by {f.sort} {"desc" if f.descending else "asc"} nulls last,id limit :page_size offset :skip"""
     else:
         labels = " ".join(f"when grouping({k})=0 then '{k}'" for k in GROUPS)
         keys = ",".join(GROUPS)
