@@ -1,0 +1,33 @@
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: dealtrace
+      POSTGRES_PASSWORD: ${DEMO_DB_PASSWORD:?Set a random local hexadecimal password}
+    volumes:
+      - demo:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U dealtrace"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+  api:
+    build:
+      context: .
+      target: api
+    environment:
+      DATABASE_URL: postgresql+psycopg://dealtrace:${DEMO_DB_PASSWORD}@db/dealtrace
+    depends_on:
+      db:
+        condition: service_healthy
+    ports: ["127.0.0.1:8765:8765"]
+  web:
+    build:
+      context: .
+      target: web
+    environment:
+      API_TARGET: http://api:8765
+    depends_on: [api]
+    ports: ["127.0.0.1:5173:5173"]
+volumes:
+  demo:

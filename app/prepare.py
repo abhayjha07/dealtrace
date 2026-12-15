@@ -282,7 +282,21 @@ def generate(n=10000):
 
 if __name__ == "__main__":
     ROOT.mkdir(exist_ok=True)
-    report = acquire()
+    import argparse
+
+    parser = argparse.ArgumentParser()
+    parser.add_argument(
+        "--fictional-only",
+        action="store_true",
+        help="Skip external benchmark downloads",
+    )
+    args = parser.parse_args()
+    manifest = ROOT / "sources.json"
+    report = (
+        (json.loads(manifest.read_text()) if manifest.exists() else {})
+        if args.fictional_only
+        else acquire()
+    )
     op, ev, rows = generate()
     with engine.begin() as conn:
         result = import_batch(conn, op, ev)
