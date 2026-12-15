@@ -4,7 +4,7 @@
 
 ## Reproduce
 
-The local database already contains both demonstration batches. To start a new checkout use the README's Python environment, npm and private PostgreSQL setup. After `alembic upgrade head` run the following in the project root.
+To start a new checkout use the README's Python environment, npm and private PostgreSQL setup. After `alembic upgrade head` run the following in the project root.
 
 ```sh
 python -m app.prepare
@@ -68,7 +68,7 @@ The analyst parses ISO opening ranges, quarter references, rolling days, region,
 
 ## Local access, backup and privacy
 
-PostgreSQL 16 is socket-only. In pgAdmin Desktop on the same Mac under the same user, choose Register → Server. Use any display name such as DealTrace local. On Connection, enter the directory printed by the following command as Host name/address. The 15 December session used **/tmp/dealtrace.XXXXXXXX**. Port **5432**, maintenance database **dealtrace**, username **dealtrace**. Leave the password empty for this private trust socket. Do not substitute localhost. The directory changes after a restart. Recheck the host and restart FastAPI if it changes. Verified using pgAdmin's bundled psql.
+PostgreSQL 16 is socket-only. In pgAdmin Desktop on the same Mac under the same user, choose Register → Server. Use any display name such as DealTrace local. On Connection, enter the directory printed by the following command as Host name/address. Port **5432**, maintenance database **dealtrace**, username **dealtrace**. Leave the password empty for this private trust socket. Do not substitute localhost. The directory changes after a restart. Recheck the host and restart FastAPI if it changes. Verified using pgAdmin's bundled psql.
 
 ```sh
 cat .pgdata/socket-dir
