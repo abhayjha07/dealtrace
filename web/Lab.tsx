@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useData } from "./api";
-import { Plot } from "./Charts";
+import { Plot } from "./Visual";
 import { download } from "./Investigation";
 type Metric = {
   auc: number;

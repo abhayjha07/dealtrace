@@ -34,9 +34,14 @@ export default function Analysis({
   own,
 }: Context & { own: Timeline }) {
   const [peer, pick] = useState("");
+  const [page, turn] = useState(1);
   const path = "/opportunities/" + id;
   const { data: c, status } = useData<Summary>(
-    path + "/comparison?as_of=" + encodeURIComponent(at),
+    path +
+      "/comparison?size=25&page=" +
+      page +
+      "&as_of=" +
+      encodeURIComponent(at),
   );
   const details = useRef<HTMLDetailsElement>(null);
   const [focus, set] = useState("warnings"),
@@ -129,6 +134,29 @@ export default function Analysis({
                 </select>
                 {peer && <Peer own={own} at={at} id={peer} />}
               </>
+            )}
+            {c.size > 25 && (
+              <div className="row pages">
+                <button
+                  disabled={page === 1}
+                  onClick={() => {
+                    turn(page - 1);
+                    pick("");
+                  }}
+                >
+                  Previous peers
+                </button>
+                {page}/{Math.ceil(c.size / 25)}
+                <button
+                  disabled={page * 25 >= c.size}
+                  onClick={() => {
+                    turn(page + 1);
+                    pick("");
+                  }}
+                >
+                  Next peers
+                </button>
+              </div>
             )}
             <details tabIndex={-1} ref={details}>
               <summary>Comparison breakdown</summary>

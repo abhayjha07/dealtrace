@@ -1,42 +1,61 @@
 import { useRef, useEffect, useState } from "react";
 import { api, stamp } from "./api";
-import { ArrowUpRight, Send } from "lucide-react";
+import { ArrowUpRight, Send, RotateCcw } from "lucide-react";
+import { download } from "./Investigation";
+import type { Scope } from "./Business";
 type Answer = {
+  question: string;
   mode: string;
   note: string;
   cutoff: string;
+  applied: Scope;
   rows: { id?: string; field: string; value: string; fact: string }[];
 };
 const questions = [
-  "Which opportunities have been inactive for 14 days?",
-  "Which industries have declining conversion?",
-  "Compare this quarter with the previous quarter",
-  "Where are opportunities being lost?",
-  "Which products have the longest sales cycle?",
+  "Inactive for 21 days",
+  "Compare the last two completed quarters",
+  "Which industry had the largest conversion decline?",
+  "Which reps have long sales cycles?",
+  "What changed in the pipeline since last month?",
+  "Explain the forecast assumptions",
   "Which channels have the strongest conversion?",
+  "Where are deals being lost?",
   "Show incomplete records",
-  "Summarize pipeline movement",
 ];
 export function Assistant({
   body,
   inspect,
-  filter,
+  drill,
+  go,
 }: {
   body: string;
   inspect: (id: string) => void;
-  filter: (k: string, v: string) => void;
+  drill: (scope: Scope) => void;
+  go: (page: string) => void;
 }) {
-  const [q, set] = useState(questions[0]),
-    [a, show] = useState<Answer>(),
+  const [q, set] = useState(
+      "Which opportunities have been inactive for 14 days?",
+    ),
+    [history, save] = useState<Answer[]>([]),
     [busy, spin] = useState(false),
     [error, fail] = useState("");
   const task = useRef<AbortController | null>(null);
+  const a = history.at(-1);
   useEffect(() => () => task.current?.abort(), []);
-  async function ask(question: string) {
+  function cancel() {
     task.current?.abort();
+    spin(false);
+  }
+  function reset() {
+    cancel();
+    save([]);
+    set("");
+    fail("");
+  }
+  async function ask(question: string) {
+    cancel();
     const t = new AbortController();
     task.current = t;
-    show(undefined);
     set(question);
     spin(true);
     fail("");
@@ -45,21 +64,63 @@ export function Assistant({
         signal: t.signal,
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ filters: JSON.parse(body), question }),
+        body: JSON.stringify({
+          filters: JSON.parse(body),
+          question,
+          previous: a?.question ?? "",
+        }),
       });
-      if (!t.signal.aborted) show(r);
+      if (!t.signal.aborted) {
+        save((h) => [...h, { ...r, question }]);
+        set("");
+      }
     } catch (e) {
       if (!t.signal.aborted) fail((e as Error).message);
     } finally {
       if (task.current === t) spin(false);
     }
   }
+  function open(answer: Answer, r: Answer["rows"][number]) {
+    if (r.id) {
+      inspect(r.id);
+      return;
+    }
+    if (r.field === "forecast") {
+      go("Forecast");
+      return;
+    }
+    const scope = Object.fromEntries(
+      Object.entries(answer.applied).filter(
+        ([key, v]) =>
+          !["as_of", "batch", "page", "sort", "descending", "days"].includes(
+            key,
+          ) && v,
+      ),
+    );
+    drill({ ...scope, [r.field]: r.value });
+  }
   return (
-    <div className="tile">
-      <h2>Ask about this pipeline</h2>
+    <div className="tile chat">
+      <div className="row wrap">
+        <h2>Ask about this pipeline</h2>
+        <div className="tools">
+          <button onClick={reset}>
+            <RotateCcw /> Reset context
+          </button>
+          <button
+            disabled={!history.length}
+            onClick={() =>
+              download("conversation.json", JSON.stringify(history, null, 2))
+            }
+          >
+            Export analysis
+          </button>
+        </div>
+      </div>
       <p>
-        Answers use the selected population and recorded evidence. For
-        deal-specific follow-ups, open Deal Autopsy.
+        Selected dataset · {stamp(JSON.parse(body).as_of)}. Ask a follow-up with
+        “What about…” or specify dates as YYYY-MM-DD. Use Deal Autopsy for
+        comparisons and individual predictions.
       </p>
       <form
         className="tools"
@@ -69,62 +130,58 @@ export function Assistant({
         }}
       >
         <input
-          style={{ flex: 1, minWidth: 200 }}
+          className="prompt"
           aria-label="Business question"
+          placeholder="Ask a follow-up…"
           value={q}
           maxLength={400}
           onChange={(e) => {
-            task.current?.abort();
-            spin(false);
-            show(undefined);
+            cancel();
             set(e.target.value);
           }}
         />
-        <button className="primary" disabled={q.length < 2}>
+        <button className="primary" disabled={q.trim().length < 2}>
           <Send /> Ask
         </button>
       </form>
-      <p>Suggested questions</p>
-      <div className="tools">
-        {questions.map((s) => (
+      <div className="tools hints">
+        {(a
+          ? [
+              "Which records support this conclusion?",
+              "What about the South region?",
+              ...questions.slice(0, 3),
+            ]
+          : questions
+        ).map((s) => (
           <button key={s} onClick={() => ask(s)}>
             {s}
           </button>
         ))}
       </div>
-      {busy && (
-        <button
-          onClick={() => {
-            task.current?.abort();
-            spin(false);
-          }}
-        >
-          Cancel request
-        </button>
-      )}
+      {busy && <button onClick={cancel}>Cancel request</button>}
       {error && (
         <button role="alert" onClick={() => ask(q)}>
           {error} · Retry
         </button>
       )}
-      {a && (
-        <section aria-live="polite">
-          <p>
-            <small>{a.mode}</small> {stamp(a.cutoff)}
-          </p>
-          <h2>{a.note}</h2>
-          {a.rows.map((r, i) => (
-            <button
-              className="finding"
-              key={i}
-              onClick={() => (r.id ? inspect(r.id) : filter(r.field, r.value))}
-            >
-              {r.fact} <small>{r.id || "View records"}</small>
-              <ArrowUpRight />
-            </button>
-          ))}
-        </section>
-      )}
+      {history
+        .slice()
+        .reverse()
+        .map((ans, i) => (
+          <details open={i === 0} key={history.length - i}>
+            <summary>{ans.question}</summary>
+            <p>
+              <small>{ans.mode}</small> {stamp(ans.cutoff)}
+            </p>
+            <h2>{ans.note}</h2>
+            {ans.rows.map((r, j) => (
+              <button className="finding" key={j} onClick={() => open(ans, r)}>
+                {r.fact} <small>{r.id || "View records"}</small>
+                <ArrowUpRight />
+              </button>
+            ))}
+          </details>
+        ))}
     </div>
   );
 }

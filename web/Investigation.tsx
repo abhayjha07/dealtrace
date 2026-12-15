@@ -174,6 +174,18 @@ export function Inspector({
             >
               Apply playhead
             </button>
+            <a
+              className="pdf"
+              href={
+                "/api/opportunities/" +
+                id +
+                "/dossier.pdf?as_of=" +
+                encodeURIComponent(at)
+              }
+              download
+            >
+              PDF dossier
+            </a>
             <button onClick={() => drawer.current?.showModal()}>
               Evidence drawer
             </button>

@@ -1,9 +1,21 @@
 import { Inspector } from "./Investigation";
 import Analysis from "./Analysis";
-import { useState, useEffect, useRef, type FormEvent } from "react";
+import {
+  lazy,
+  Suspense,
+  useState,
+  useEffect,
+  useRef,
+  type FormEvent,
+} from "react";
 import { createRoot } from "react-dom/client";
 import {
   PanelLeft,
+  ListChecks,
+  Sliders,
+  Plug,
+  ChartSpline,
+  Compass,
   Sun,
   Moon,
   LayoutDashboard,
@@ -446,16 +458,23 @@ import {
   type Sources,
   type Scope,
 } from "./Business";
-import { Lab } from "./Lab";
+const Lab = lazy(() => import("./Lab").then((m) => ({ default: m.Lab })));
+const Actions = lazy(() => import("./Actions"));
+const Planning = lazy(() => import("./Planning"));
+const Provider = lazy(() => import("./Provider"));
 import "./shell.css";
 const nav = [
   ["Overview", LayoutDashboard],
+  ["Action Center", ListChecks],
   ["Opportunities", Table2],
   ["Deal Autopsy", ScanLine],
   ["Analytics", ChartNoAxesCombined],
+  ["Forecast", ChartSpline],
+  ["Scenarios", Sliders],
   ["AI Analyst", BrainCircuit],
   ["Model Lab", FlaskConical],
   ["Data Sources", FolderKanban],
+  ["AI Provider", Plug],
 ] as const;
 function App() {
   const { data, status } = useData<Sources>("/sources");
@@ -473,11 +492,16 @@ function Shell({ initial }: { initial: Sources }) {
     [notice, tell] = useState(""),
     [busy, set] = useState(false);
   const [dark, theme] = useState(localStorage.theme === "dark"),
-    [mini, collapse] = useState(false),
+    [mini, collapse] = useState(localStorage.sidebar === "mini"),
     [query, search] = useState("");
   const [scope, setScope] = useState<Scope>(() =>
     JSON.parse(localStorage.getItem("filters-" + batch) || "{}"),
   );
+  const [tour, guide] = useState(generated && !localStorage.tour);
+  function dismiss() {
+    localStorage.tour = "seen";
+    guide(false);
+  }
   const palette = useRef<HTMLDialogElement>(null);
   function command() {
     search("");
@@ -502,6 +526,7 @@ function Shell({ initial }: { initial: Sources }) {
     if (!cut) localStorage.setItem("filters-" + batch, JSON.stringify(v));
   }
   function change(v: string) {
+    dismiss();
     setCut(v);
     setScope({});
     search("");
@@ -518,9 +543,11 @@ function Shell({ initial }: { initial: Sources }) {
   function go(p: string) {
     if (
       cut &&
-      (page === "Deal Autopsy" || ["Model Lab", "Data Sources"].includes(p))
+      (page === "Deal Autopsy" ||
+        ["Model Lab", "Data Sources", "AI Provider"].includes(p))
     )
       return;
+    dismiss();
     setPage(p);
     tell("");
     window.scrollTo(0, 0);
@@ -552,13 +579,15 @@ function Shell({ initial }: { initial: Sources }) {
     }
   }
   const source = generated ? batch : batch || sources.history[0]?.id || DEMO;
-  const scopePage = !["Data Sources", "Model Lab"].includes(page);
+  const scopePage = !["Data Sources", "Model Lab", "AI Provider"].includes(
+    page,
+  );
   const allowed = nav.filter(
     ([v]) =>
       !cut ||
       (page === "Deal Autopsy"
         ? v === "Deal Autopsy"
-        : !["Model Lab", "Data Sources"].includes(v)),
+        : !["Model Lab", "Data Sources", "AI Provider"].includes(v)),
   );
   return (
     <div className={"shell " + (mini ? "mini" : "")}>
@@ -595,7 +624,10 @@ function Shell({ initial }: { initial: Sources }) {
           <button
             className="collapse"
             title="Toggle sidebar"
-            onClick={() => collapse(!mini)}
+            onClick={() => {
+              localStorage.sidebar = mini ? "full" : "mini";
+              collapse(!mini);
+            }}
           >
             <PanelLeft />
           </button>
@@ -603,6 +635,11 @@ function Shell({ initial }: { initial: Sources }) {
           <button className="command" onClick={command}>
             <Search /> <span>Search　⌘ K</span>
           </button>
+          {!cut && generated && (
+            <button title="Demo guide" onClick={() => guide(!tour)}>
+              <Compass />
+            </button>
+          )}
           <button title="Toggle theme" onClick={() => theme(!dark)}>
             {dark ? <Sun /> : <Moon />}
           </button>
@@ -691,61 +728,115 @@ function Shell({ initial }: { initial: Sources }) {
                 </div>
               ))}
           </div>
-          {page === "Deal Autopsy" ? (
-            <div className="workspace">
-              <Pipeline
-                key={now + cut + batch}
-                batch={batch}
-                cut={cut}
-                id={id}
-                choose={(v) => {
-                  choose(v);
-                  if (id && innerWidth < 800)
-                    requestAnimationFrame(() =>
-                      document.getElementById("review")?.scrollIntoView(),
-                    );
+          {!cut && tour && (
+            <div className="tour">
+              <b>Explore fictional records</b>
+              <button
+                onClick={() => {
+                  switchBatch(DEMO);
+                  inspect("D101");
                 }}
-                load={load}
-              />
-              {id ? (
-                <Review
-                  key={JSON.stringify([id, now, cut])}
-                  id={id}
-                  generated={batch === INDIA}
-                  cut={cut}
-                  at={cut || now}
-                  change={change}
-                />
-              ) : (
-                <main>
-                  <h2>Review a deal</h2>
-                  <p>
-                    Load the fictional demo or import CRM records to get
-                    started.
-                  </p>
-                  <button className="primary" onClick={load}>
-                    Load demo
-                  </button>
-                </main>
-              )}
+              >
+                1 · Rewind D101
+              </button>
+              <button
+                onClick={() => {
+                  switchBatch(INDIA);
+                  inspect("IN00003");
+                }}
+              >
+                2 · Explain a score
+              </button>
+              <button
+                onClick={() => {
+                  switchBatch(INDIA);
+                  go("Forecast");
+                }}
+              >
+                3 · Replay revenue
+              </button>
+              <button onClick={dismiss}>Skip guide</button>
             </div>
-          ) : page === "Data Sources" ? (
-            <Catalog sources={sources} load={load} upload={() => open(true)} />
-          ) : page === "Model Lab" ? (
-            <Lab />
-          ) : (
-            <Business
-              page={page}
-              batch={source}
-              scope={scope}
-              update={update}
-              inspect={inspect}
-              go={go}
-              at={cut || now}
-              historical={!!cut}
-              key={page + cut}
-            />
           )}
+          <Suspense fallback={<p role="status">Opening workspace…</p>}>
+            {page === "Action Center" ? (
+              <Actions
+                key={source + cut}
+                batch={source}
+                at={cut || now}
+                historical={!!cut}
+                inspect={inspect}
+              />
+            ) : page === "Forecast" || page === "Scenarios" ? (
+              <Planning
+                key={page + source + cut}
+                scenario={page === "Scenarios"}
+                at={cut || now}
+                batch={source}
+                inspect={inspect}
+              />
+            ) : page === "AI Provider" ? (
+              <Provider />
+            ) : page === "Deal Autopsy" ? (
+              <div className="workspace">
+                <Pipeline
+                  key={now + cut + batch}
+                  batch={batch}
+                  cut={cut}
+                  id={id}
+                  choose={(v) => {
+                    choose(v);
+                    if (id && innerWidth < 800)
+                      requestAnimationFrame(() =>
+                        document.getElementById("review")?.scrollIntoView(),
+                      );
+                  }}
+                  load={load}
+                />
+                {id ? (
+                  <Review
+                    key={JSON.stringify([id, now, cut])}
+                    id={id}
+                    generated={batch === INDIA}
+                    cut={cut}
+                    at={cut || now}
+                    change={change}
+                  />
+                ) : (
+                  <main>
+                    <h2>Review a deal</h2>
+                    <p>
+                      Load the fictional demo or import CRM records to get
+                      started.
+                    </p>
+                    <button className="primary" onClick={load}>
+                      Load demo
+                    </button>
+                  </main>
+                )}
+              </div>
+            ) : page === "Data Sources" ? (
+              <Catalog
+                sources={sources}
+                load={load}
+                upload={() => open(true)}
+              />
+            ) : page === "Model Lab" ? (
+              <Lab />
+            ) : (
+              <Business
+                page={page}
+                batch={source}
+                scope={scope}
+                update={update}
+                inspect={inspect}
+                go={go}
+                at={cut || now}
+                historical={!!cut}
+                key={page + cut + source}
+              />
+            )}
+          </Suspense>
         </div>
       </div>
       {modal && (
@@ -762,6 +853,22 @@ function Shell({ initial }: { initial: Sources }) {
           value={query}
           onChange={(e) => search(e.target.value)}
           onKeyDown={(e) => {
+            if (e.key === "ArrowDown") {
+              e.preventDefault();
+              palette.current?.querySelector("button")?.focus();
+            }
+            if (
+              e.key === "Enter" &&
+              query &&
+              allowed.some(([v]) => v.toLowerCase() === query.toLowerCase())
+            ) {
+              go(
+                allowed.find(
+                  ([v]) => v.toLowerCase() === query.toLowerCase(),
+                )![0],
+              );
+              return;
+            }
             if (e.key === "Enter" && query && !cut) {
               update({ q: query });
               go("Opportunities");

@@ -11,7 +11,7 @@ from .db import deals, engine, events, reviews
 from .history import INDIA, compare, snapshots
 from .imports import import_batch
 from .metrics import Filters, measure
-from .questions import Ask, respond, route
+from .questions import Ask, interpret, provider_info, respond
 
 app = FastAPI(title="DealTrace")
 
@@ -272,9 +272,9 @@ def prediction(deal_id: str, as_of: AwareDatetime):
 
 @app.post("/ask")
 def ask_business(request: Ask):
-    tool, mode = route(request.question)
+    filters, tool, mode, q = interpret(request)
     with engine.connect() as conn:
-        return respond(conn, request.filters, tool, mode)
+        return respond(conn, filters, tool, mode, q)
 
 
 @app.post("/movement")
@@ -346,3 +346,13 @@ def investigation(deal_id: str, as_of: AwareDatetime):
             "Content-Disposition": 'attachment; filename="DealTrace-investigation.pdf"'
         },
     )
+
+
+@app.get("/provider")
+def provider():
+    return provider_info()
+
+
+@app.post("/provider/verify")
+def verify_provider():
+    return provider_info(True)

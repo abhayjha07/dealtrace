@@ -1,3 +1,4 @@
+import { compact } from "./Visual";
 import { csvCell } from "./numbers.ts";
 import { useEffect, useRef, useState } from "react";
 import * as ec from "echarts/core";
@@ -29,12 +30,6 @@ ec.use([
   VisualMapComponent,
   CanvasRenderer,
 ]);
-export const compact = (n: number) =>
-  n >= 1e7
-    ? (n / 1e7).toFixed(2) + "Cr"
-    : n >= 1e5
-      ? (n / 1e5).toFixed(1) + "L"
-      : n.toLocaleString("en-IN", { maximumFractionDigits: 2 });
 export function Plot({
   title,
   labels,

@@ -1,13 +1,9 @@
 import { growth } from "./numbers.ts";
 import { useEffect, useState } from "react";
 import { api, money, stamp } from "./api";
-import { Plot, compact } from "./Charts";
-import {
-  Bookmark,
-  RotateCcw,
-  SlidersHorizontal,
-  ArrowUpRight,
-} from "lucide-react";
+import { Plot, compact } from "./Visual";
+import { Saved } from "./Saved";
+import { RotateCcw, SlidersHorizontal, ArrowUpRight } from "lucide-react";
 import { Assistant } from "./Assistant";
 export const INDIA =
     "d225d7f77358f30899dafbdf40b2ed5f50d3d64d533fb0912c970017352ce8bd",
@@ -214,7 +210,7 @@ export function Business({
           .catch((e) => {
             if (!c.signal.aborted) fail(e.message);
           }),
-      110,
+      scope.q ? 140 : 0,
     );
     return () => {
       clearTimeout(timer);
@@ -257,7 +253,7 @@ export function Business({
     );
   };
   const current = Number(scope.page || 1);
-  const saved = localStorage.getItem("view-" + batch);
+
   return (
     <>
       <div className="tools filters">
@@ -283,17 +279,12 @@ export function Business({
           <SlidersHorizontal /> Filters
         </button>
         {!historical && (
-          <button
-            onClick={() => {
-              localStorage.setItem("view-" + batch, JSON.stringify(scope));
-              retry(refresh + 1);
-            }}
-          >
-            <Bookmark /> Save view
-          </button>
-        )}
-        {!historical && saved && (
-          <button onClick={() => update(JSON.parse(saved))}>Restore</button>
+          <Saved
+            key={batch}
+            storage={"views-" + batch}
+            apply={update}
+            value={scope}
+          />
         )}
         <button onClick={() => update({})} title="Reset filters">
           <RotateCcw /> Reset
@@ -361,7 +352,11 @@ export function Business({
               key={body}
               body={body}
               inspect={inspect}
-              filter={filter}
+              go={go}
+              drill={(s) => {
+                update(s);
+                go("Opportunities");
+              }}
             />
           ) : (
             <>

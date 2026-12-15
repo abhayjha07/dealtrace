@@ -574,3 +574,358 @@ main small {
     min-width: max-content;
   }
 }
+:root {
+  --ink: #152942;
+  --bg: #f4f6f8;
+  --line: #dde3ea;
+  --muted: #536479;
+  --accent: #b33c1a;
+}
+nav {
+  background: #102035;
+  overflow: auto;
+  padding-top: 17px;
+}
+nav button {
+  color: #c4d2e0;
+  padding-block: 10px;
+}
+nav button[aria-pressed="true"] {
+  background: #233953;
+  box-shadow: inset 3px 0 #ff7144;
+}
+nav button:nth-of-type(5),
+nav button:nth-of-type(9) {
+  margin-top: 16px;
+}
+.word {
+  margin-bottom: 19px;
+}
+header {
+  height: 57px;
+}
+header .command {
+  width: 175px;
+  justify-content: space-between;
+}
+.heading form {
+  margin-left: auto;
+}
+.heading h1 {
+  font-size: clamp(22px, 2vw, 32px);
+}
+.content {
+  padding-top: 22px;
+}
+.kpis {
+  padding: 0;
+  overflow: hidden;
+}
+.kpis > div {
+  padding: 21px 19px;
+  gap: 4px;
+}
+.kpis > div:first-child {
+  background: #142b46;
+  color: #fff;
+}
+.kpis > div:first-child strong {
+  color: white;
+}
+.kpis > div:first-child span:last-child {
+  color: #c5d4df;
+}
+.kpis strong {
+  letter-spacing: -1px;
+  font-feature-settings: "tnum";
+  font-size: clamp(21px, 1.85vw, 32px);
+}
+.kpis span:first-child {
+  font-size: 12px;
+  font-weight: 610;
+}
+.heroBand {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  padding: 24px 28px;
+  gap: 20px;
+  color: white;
+  background: #132b45;
+  border-radius: 10px;
+  margin-block: 20px;
+}
+.heroBand h1 {
+  font-size: 34px;
+  margin: 6px 0;
+  font-variant-numeric: tabular-nums;
+}
+.heroBand h2 {
+  font-size: 23px;
+  margin-top: 8px;
+}
+.heroBand p,
+.eyebrow {
+  color: #c2d5e7;
+}
+.eyebrow {
+  font-size: 11px;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+}
+.heroBand button {
+  background: #23415e;
+  border-color: #59738b;
+  color: white;
+}
+.tour {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  flex-wrap: wrap;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-left: 3px solid #e95431;
+  margin-bottom: 16px;
+  padding: 8px 12px;
+  border-radius: 6px;
+}
+.tour button {
+  border: 0;
+  background: var(--hover);
+}
+.tour button:last-child {
+  margin-left: auto;
+  background: none;
+}
+.knob {
+  display: grid;
+  gap: 12px;
+  align-items: center;
+  grid-template-columns: 1fr 1fr 86px;
+  font-size: 12px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line);
+}
+.knob input {
+  width: 100%;
+  accent-color: #158471;
+  font-variant-numeric: tabular-nums;
+}
+.knob input[type="range"] {
+  padding: 0;
+}
+.task {
+  display: grid;
+  grid-template-columns: 44px 1.25fr 1fr 1fr 0.6fr;
+  gap: 16px;
+  width: 100%;
+  border: none;
+  border-bottom: 1px solid var(--line);
+  border-radius: 0;
+  text-align: left;
+  font-weight: 510;
+  padding: 13px 6px;
+}
+.task > b {
+  text-align: right;
+}
+.score {
+  padding: 7px;
+  background: var(--tint);
+  text-align: center;
+  color: var(--accent);
+  border-radius: 6px;
+  font-weight: 700;
+}
+.sub {
+  display: block;
+  color: var(--muted);
+  margin-top: 4px;
+  font-size: 11px;
+  font-weight: 430;
+}
+.filters input[type="number"] {
+  width: 74px;
+}
+textarea {
+  box-sizing: border-box;
+  font: inherit;
+  color: inherit;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  padding: 12px;
+  min-height: 112px;
+  width: 100%;
+  border-radius: 6px;
+}
+.drawer label {
+  display: block;
+  margin: 10px 0;
+}
+.drawer select {
+  margin: 5px 0;
+  width: 100%;
+}
+.drawer form {
+  padding: 12px 0 20px;
+}
+.prompt {
+  flex: 1;
+  min-width: 170px;
+  font-size: 14px;
+  padding: 12px;
+}
+.chat form button {
+  padding: 13px 20px;
+}
+.chat summary {
+  font-size: 15px;
+}
+.chat .finding {
+  width: 100%;
+  padding: 12px;
+  justify-content: space-between;
+  text-align: left;
+}
+.chat .finding small {
+  margin-left: auto;
+  white-space: nowrap;
+}
+.hints {
+  margin: 16px 0;
+}
+.hints button {
+  font-weight: 500;
+}
+.pdf {
+  background: var(--accent);
+  color: var(--panel);
+  padding: 6px 10px;
+  font-size: 11px;
+  text-decoration: none;
+  border-radius: 5px;
+}
+button:focus-visible,
+a:focus-visible,
+input:focus-visible {
+  outline: 3px solid #3b9adb;
+  outline-offset: 2px;
+}
+@media (min-width: 1131px) {
+  .shell {
+    grid-template-columns: 212px minmax(0, 1fr);
+  }
+}
+@media (max-width: 980px) {
+  .task {
+    grid-template-columns: 40px 1fr 1fr;
+    gap: 8px;
+  }
+  .task > span:nth-child(4) {
+    grid-column: 2;
+  }
+  .task > b {
+    text-align: left;
+  }
+  .heading form {
+    margin-left: 0;
+  }
+  .kpis {
+    gap: 0;
+  }
+}
+@media (max-width: 800px) {
+  nav {
+    padding: 6px;
+  }
+  nav button:nth-of-type(5),
+  nav button:nth-of-type(9) {
+    margin-top: 0;
+  }
+  .word {
+    margin: 0;
+  }
+  header .command {
+    width: auto;
+  }
+  header {
+    gap: 3px;
+  }
+  header button {
+    padding: 7px;
+  }
+  header > b {
+    font-size: 11px;
+  }
+  .kpis > div {
+    padding: 14px 10px;
+  }
+  .kpis strong {
+    font-size: 19px;
+  }
+  .kpis span:first-child {
+    font-size: 11px;
+  }
+  .tour {
+    gap: 4px;
+  }
+  .tour b {
+    width: 100%;
+  }
+  .tour button {
+    font-size: 11px;
+  }
+  .knob {
+    grid-template-columns: 1fr 84px;
+  }
+  .knob input[type="range"] {
+    grid-row: 2;
+  }
+  .knob input[type="number"] {
+    grid-column: 2;
+    grid-row: 1/3;
+  }
+  .task {
+    font-size: 11px;
+  }
+  .heroBand {
+    padding: 18px;
+  }
+  .heroBand h2 {
+    font-size: 18px;
+  }
+  .chat form button {
+    padding: 12px;
+  }
+  .tile .row {
+    flex-wrap: wrap;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes arrive {
+    from {
+      opacity: 0.35;
+      transform: translateY(4px);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+  .kpis strong,
+  .task:first-of-type,
+  .selected,
+  .drawer[open],
+  .heroBand h1,
+  .snapshot {
+    animation: arrive 0.2s ease-out;
+  }
+  .marks button {
+    transition: transform 0.16s;
+  }
+  .marks button:hover {
+    transform: translateX(-50%) scale(1.4);
+  }
+}
