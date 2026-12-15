@@ -1,3 +1,4 @@
+import Analysis from "./Analysis";
 import { useState, useEffect, useRef, type FormEvent } from "react";
 import { createRoot } from "react-dom/client";
 import {
@@ -466,6 +467,7 @@ function Review({
           </>
         )}
       </main>
+      {data && <Analysis id={id} at={at} jump={jump} />}
     </>
   );
 }
