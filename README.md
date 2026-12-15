@@ -24,9 +24,9 @@ Lotus Logistics was considering a ₹12 lakh purchase. The buyer raised payment 
 
 For event $e$ and cutoff $t$, both clocks must pass.
 
-$$
-V(t)=\{e\mid t_{\mathrm{occurred}}(e)\le t \land t_{\mathrm{recorded}}(e)\le t\}
-$$
+```math
+V(t)=\lbrace e\mid t_{\mathrm{occurred}}(e)\le t \land t_{\mathrm{recorded}}(e)\le t\rbrace
+```
 
 ```mermaid
 flowchart LR
@@ -48,11 +48,11 @@ Start with a cohort, select a chart segment and inspect the underlying opportuni
 
 ![Revenue overview, chart inspection and pipeline filtering](docs/media/overview.gif)
 
-With wins $W$, losses $L$, visible unresolved value $P$ and mean closed cycle in days $D$, the dashboard uses:
+With wins $W$, losses $L$, visible unresolved value $P$ and mean closed cycle in days $D$, the dashboard computes win rate and daily velocity.
 
-$$
+```math
 r=\frac{W}{W+L},\qquad v=\frac{P r}{D}
-$$
+```
 
 Velocity is an observed INR-per-day indicator. A missing denominator means the metric is unavailable.
 
@@ -76,26 +76,23 @@ Ask **Which opportunities have been inactive for 21 days?** Then ask **What abou
 
 The weighted method led this replay. The displayed forecast keeps the predefined equal blend of weighted pipeline and recent average to avoid choosing a winner on the same months used to assess it.
 
-<details>
-<summary>Forecast formulas and uncertainty</summary>
+### Forecast formulas and uncertainty
 
-Let $P_t$ be opening pipeline and $B_t$ the value won during month $t$ from its opening deals. The weight is a trailing realization ratio, not a sum of individual classifier scores.
+Let $P_t$ be opening pipeline and $B_t$ the value won during month $t$ from its opening deals. The weight is the trailing realization ratio for opening deals.
 
-$$
+```math
 \widehat R_t=P_t\frac{\sum_{i=1}^{6}B_{t-i}}{\sum_{i=1}^{6}P_{t-i}}
-$$
+```
 
-For signed errors $e_t$ and actuals $y_t$ across $n$ months:
+For signed errors $e_t$ and actuals $y_t$ across $n$ months, the errors are measured as follows.
 
-$$
+```math
 \mathrm{MAE}=\frac{\sum_t |e_t|}{n},\quad
 \mathrm{RMSE}=\sqrt{\frac{\sum_t e_t^2}{n}},\quad
 \mathrm{WAPE}=\frac{\sum_t |e_t|}{\sum_t y_t}
-$$
+```
 
 Zero months stay in the evaluation. WAPE is unavailable when total revenue is zero. The downside and upside use residual ranks from up to 18 prior errors. They carry no coverage guarantee.
-
-</details>
 
 [Scenarios](https://abhayjha07.github.io/dealtrace/#scenarios) lets you vary conversion, deal size, capacity, follow-up time, discounts and hiring cost. Compare named cases and export the assumptions. These are hypothetical calculations. The fictional backtest cannot establish commercial accuracy or causal effects.
 
@@ -127,10 +124,10 @@ flowchart LR
 
 For logistic score $z$ and fitted calibration parameters $a,b$, the served probability and Brier score are
 
-$$
+```math
 z=\beta_0+\beta^\top x,\qquad p=\frac{1}{1+\exp(-(az+b))},\qquad
 \mathrm{Brier}=\frac{1}{n}\sum_{i=1}^{n}(p_i-y_i)^2
-$$
+```
 
 The public example for **IN00003** shows saved contributions. Live inference requires trusted local artifacts. A stronger evaluation needs real longitudinal CRM records with reliable entry times, repeated accounts, directed interactions and an unseen future cohort.
 

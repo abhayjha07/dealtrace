@@ -91,7 +91,7 @@ with sync_playwright() as pw:
             expect(p.locator(".metrics")).to_contain_text("lost", ignore_case=True)
             click("Return to latest")
             p.get_by_label("Dataset").select_option(label="India · Generated")
-            p.goto(url+"#forecast")
+            p.goto(url + "#forecast")
             p.locator(".heroBand").wait_for()
             p.reload()
             p.locator(".heroBand").wait_for()
