@@ -43,7 +43,7 @@ The local helper creates a dedicated .pgdata cluster with TCP disabled and a pri
 
 The comparison query uses the most recent visible nonblank amount for each deal, requires the same demo flag and includes amounts within ±10% of the target, inclusive. It excludes the target and missing amounts. Wins divided by visible won or lost closures is displayed only with at least two known outcomes. This is a descriptive small sample. It cannot establish causation. The original four deals suffice to show both insufficient evidence and a rate.
 
-The analyst offers three focused questions. With no credentials it runs local rules. Warning candidates are mentions of payment terms, pricing, budget or discount, and recording lags of at least 24 hours. For optional AI ranking set ANALYST_KEY and ANALYST_MODEL in the server .env, optionally change ANALYST_URL to a trusted chat-completions endpoint with JSON object support, and restart FastAPI. Never prefix these variables with VITE_.
+Deal Autopsy offers six focused questions. See [engineering notes](docs/ENGINEERING.md) for business queries, planning, review tracking and exports. With no credentials it runs local rules. Warning candidates are mentions of payment terms, pricing, budget or discount, and recording lags of at least 24 hours. For optional AI ranking set ANALYST_KEY and ANALYST_MODEL in the server .env, optionally change ANALYST_URL to a trusted chat-completions endpoint with JSON object support, and restart FastAPI. Never prefix these variables with VITE_.
 
 Asking a question with a configured provider transmits relevant visible event IDs, text, stage and timestamps or an aggregate comparison, plus the focus and cutoff. Only use records you may share. The provider chooses evidence and interpretation categories from a closed list. The server checks every pair, renders facts from the records and keeps suggested interpretations separate. No model-generated SQL or free-form factual claims run. Unsupported responses and timeouts return a retryable error.
 
@@ -89,7 +89,7 @@ curl -fsS "$base/opportunities?q=lotus&page=1&size=10"
 curl -fsS "$base/opportunities/D101/timeline?as_of=2026-01-10T00:00:00Z" | python3 -m json.tool
 ```
 
-Search reads current snapshots by name or ID with case-insensitive substring matching. Pages start at 1 and size defaults to 25 (maximum 100). Add as_of to GET /opportunities for historical search and stage for an exact stage filter. GET /opportunities/{id}/comparison takes the same as_of as the timeline. POST /opportunities/{id}/analyst accepts JSON with as_of and focus (warnings, changes or comparison). POST /demo loads the fixtures. Always supply a zoned as_of. Use Z or URL-encode a positive offset sign as %2B.
+Search reads current snapshots by name or ID with case-insensitive substring matching. Pages start at 1 and size defaults to 25 (maximum 100). Add as_of to GET /opportunities for historical search and stage for an exact stage filter. GET /opportunities/{id}/comparison takes the same as_of as the timeline. POST /opportunities/{id}/analyst accepts JSON with as_of and focus (warnings, changes, comparison, prediction, before or peers). POST /demo loads the fixtures. Always supply a zoned as_of. Use Z or URL-encode a positive offset sign as %2B.
 
 | D101 cutoff in UTC | Visible IDs | Evidence |
 | --- | --- | --- |
