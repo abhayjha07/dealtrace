@@ -1,3 +1,4 @@
+import { Inspector } from "./Investigation";
 import Analysis from "./Analysis";
 import { useState, useEffect, useRef, type FormEvent } from "react";
 import { createRoot } from "react-dom/client";
@@ -259,7 +260,7 @@ function Review({
     <>
       <main id="review">
         <div className="row">
-          <span className="kicker">Deal review　/　{id}</span>
+          <span className="kicker">Deal Autopsy　/　{id}</span>
           {data?.is_demo && <small>Fictional demo</small>}
         </div>
         <h1>
@@ -276,6 +277,11 @@ function Review({
               <RefreshCw /> {cut ? "Return to latest" : "Latest"}
             </button>
           </div>
+          <p>
+            {cut
+              ? "Historical review · Only evidence recorded by this time"
+              : "Retrospective review · All evidence through now"}
+          </p>
           <form
             className="time"
             onSubmit={(e) => {
@@ -327,6 +333,15 @@ function Review({
                 19 Jan · 09:00
               </button>
             </div>
+          )}
+          {data && (
+            <Inspector
+              id={id}
+              selected={selected}
+              data={data}
+              at={at}
+              change={change}
+            />
           )}
         </section>
         {!data ? (
@@ -399,7 +414,7 @@ function Review({
           </>
         )}
       </main>
-      {data && <Analysis id={id} at={at} jump={jump} />}
+      {data && <Analysis own={data} id={id} at={at} jump={jump} />}
     </>
   );
 }

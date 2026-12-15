@@ -1,3 +1,5 @@
+import { Peer, Waterfall } from "./Investigation";
+import type { Timeline } from "./api";
 import { useState, useRef } from "react";
 import {
   ChartNoAxesColumn,
@@ -25,7 +27,13 @@ type Answer = {
     interpretation: string;
   }[];
 };
-export default function Analysis({ id, at, jump }: Context) {
+export default function Analysis({
+  id,
+  at,
+  jump,
+  own,
+}: Context & { own: Timeline }) {
+  const [peer, pick] = useState("");
   const path = "/opportunities/" + id;
   const { data: c, status } = useData<Summary>(
     path + "/comparison?as_of=" + encodeURIComponent(at),
@@ -95,6 +103,29 @@ export default function Analysis({ id, at, jump }: Context) {
               outcomes · {c.size - c.known} unknown
             </p>
             {c.rate === null && <p>Requires two known outcomes.</p>}
+            {c.size > 0 && (
+              <>
+                <select
+                  aria-label="Compare deal"
+                  value={peer}
+                  onChange={(e) => pick(e.target.value)}
+                >
+                  <option value="">Compare side by side…</option>
+                  {[...c.members]
+                    .sort(
+                      (a, b) =>
+                        Number(b.outcome === "won") -
+                        Number(a.outcome === "won"),
+                    )
+                    .map((m) => (
+                      <option key={m.id} value={m.id}>
+                        {m.outcome || "Unknown"} · {m.name ?? m.id}
+                      </option>
+                    ))}
+                </select>
+                {peer && <Peer own={own} at={at} id={peer} />}
+              </>
+            )}
             <details tabIndex={-1} ref={details}>
               <summary>Comparison breakdown</summary>
               {!c.size && <p>No peers with matching recorded amounts.</p>}
@@ -166,6 +197,7 @@ export default function Analysis({ id, at, jump }: Context) {
           </div>
         )}
       </section>
+      <Waterfall id={id} at={at} jump={jump} />
     </div>
   );
 }
