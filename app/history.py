@@ -1,9 +1,13 @@
 import sqlalchemy as sa
 
+INDIA = "d225d7f77358f30899dafbdf40b2ed5f50d3d64d533fb0912c970017352ce8bd"
+DEMO = "70bb0338bf012791539360b5368a66b81498c615a71109894757b23d59e61105"
+VISIBLE = "occurred_at <= :cutoff and recorded_at <= :cutoff"
+
 
 # Each observation survives until replaced by another non-null observation.
 # Ordering mirrors the timeline replay, reversed to take the newest first.
-def snapshots(cutoff):
+def snapshots(cutoff, batch=None):
     columns = []
     for key, expression, condition in [
         ("name", "name", "name is not null"),
@@ -17,14 +21,15 @@ def snapshots(cutoff):
             recorded_at desc, id desc) filter (where {condition}))[1] as {key}""")
     return (
         sa.text(f"""
-        select opportunity_id as id, is_demo, {", ".join(columns)}
-        from deal_events where occurred_at <= :cutoff and recorded_at <= :cutoff
-        group by opportunity_id, is_demo
+        select opportunity_id as id, is_demo,batch_id, {", ".join(columns)}
+        from deal_events where {VISIBLE} {"and batch_id=:batch" if batch else "and batch_id<>:batch"}
+        group by opportunity_id, is_demo,batch_id
     """)
-        .bindparams(cutoff=cutoff)
+        .bindparams(cutoff=cutoff, batch=batch or INDIA)
         .columns(
             id=sa.Text,
             is_demo=sa.Boolean,
+            batch_id=sa.Text,
             name=sa.Text,
             amount_inr=sa.Numeric,
             stage=sa.Text,
@@ -37,12 +42,27 @@ def snapshots(cutoff):
 
 
 def compare(conn, deal_id, cutoff):
-    visible = snapshots(cutoff)
+    batch = conn.scalar(
+        sa.text(
+            f"select batch_id from deal_events where opportunity_id=:id and {VISIBLE} limit 1"
+        ),
+        {"id": deal_id, "cutoff": cutoff},
+    )
+    if not batch:
+        return {
+            "as_of": cutoff,
+            "members": [],
+            "size": 0,
+            "known": 0,
+            "wins": 0,
+            "rate": None,
+        }
+    visible = snapshots(cutoff, batch)
     target = visible.alias("target")
     v, t = visible.c, target.c
     query = (
         sa.select(visible)
-        .join_from(visible, target, v.is_demo == t.is_demo)
+        .join_from(visible, target, v.batch_id == t.batch_id)
         .where(
             t.id == deal_id,
             v.id != t.id,
@@ -55,6 +75,8 @@ def compare(conn, deal_id, cutoff):
         dict(row, amount_inr=str(row.amount_inr))
         for row in conn.execute(query).mappings()
     ]
+    for member in members:
+        del member["batch_id"]
     known = sum(bool(m["outcome"]) for m in members)
     wins = sum(m["outcome"] == "won" for m in members)
     return {

@@ -54,3 +54,27 @@ events = sa.Table(
     sa.CheckConstraint("kind in ('activity','stage','won','lost')"),
     sa.Index("ix_deal_history", "opportunity_id", "occurred_at", "recorded_at"),
 )
+
+profiles = sa.Table(
+    "opening_profiles",
+    metadata,
+    sa.Column("id", sa.ForeignKey(deals.c.id), primary_key=True),
+    sa.Column("source_event", sa.ForeignKey(events.c.id), nullable=False),
+    *[
+        sa.Column(k, sa.Text)
+        for k in (
+            "industry",
+            "product",
+            "region",
+            "team",
+            "rep",
+            "channel",
+            "size",
+            "budget",
+            "authority",
+            "competition",
+        )
+    ],
+)
+sa.Index("ix_batch_history", events.c.batch_id, events.c.opportunity_id)
+sa.Index("ix_batch_deals", deals.c.batch_id, deals.c.id)

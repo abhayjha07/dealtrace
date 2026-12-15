@@ -7,7 +7,7 @@ from pydantic import AwareDatetime
 
 from .analyst import Question, answer
 from .db import deals, engine, events
-from .history import compare, snapshots
+from .history import INDIA, compare, snapshots
 from .imports import import_batch
 
 app = FastAPI(title="DealTrace")
@@ -59,12 +59,19 @@ def sample(file: str):
 @app.get("/opportunities")
 def search(
     q: str = "",
+    batch: str = "",
     stage: str = "",
     as_of: AwareDatetime | None = None,
     page: int = Query(1, ge=1, le=1000000),
     size: int = Query(25, ge=1, le=100),
 ):
-    table = snapshots(as_of) if as_of else deals
+    table = (
+        snapshots(as_of, batch)
+        if as_of
+        else sa.select(deals)
+        .where(deals.c.batch_id == batch if batch else deals.c.batch_id != INDIA)
+        .subquery()
+    )
     c = table.c
     match = sa.or_(
         c.id.icontains(q, autoescape=True), c.name.icontains(q, autoescape=True)
@@ -90,6 +97,9 @@ def search(
             )
             for row in conn.execute(query).mappings()
         ]
+    if as_of:
+        for row in items:
+            row.pop("batch_id")
     return {
         "page": page,
         "size": size,
