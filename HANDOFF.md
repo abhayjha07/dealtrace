@@ -42,3 +42,5 @@ No local blocker. Predictions are simulated day-14 replays, never scores for use
 Research checkpoint · checkpoint/c6af03e preserves the baseline. python -m app.horizons uses 2023–25 only. No scoring replacement. GET /forecast supports India from 2024.
 Review milestone · migration 624fe9b15155 creates an append-only review log. Action queue and PDF exports use the selected cutoff. See docs/release for previews.
 Workspace checkpoint · Forecast, Scenarios, Action Center and AI Provider are lazy routes. Named views use this browser. No live model was configured.
+
+Resume milestone · e22f22c preserves the interrupted state. All 42 Python tests, three engine walkthroughs and the original Chromium workspace checks passed after keyboard, retry and zero-size chart fixes. Added forecast PDF, filtered CSV and two-snapshot pipeline differences.

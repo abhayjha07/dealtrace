@@ -59,7 +59,7 @@ def text(value, size=10, color=INK, bold=False, keep=False):
     )
 
 
-def dossier(view, batch, group, model):
+def document(title, section):
     buf = BytesIO()
     doc = SimpleDocTemplate(
         buf,
@@ -68,7 +68,7 @@ def dossier(view, batch, group, model):
         rightMargin=48,
         topMargin=85,
         bottomMargin=64,
-        title="DealTrace investigation",
+        title="DealTrace " + title,
     )
     created = stamp(datetime.now(UTC))
 
@@ -81,12 +81,19 @@ def dossier(view, batch, group, model):
         c.setFont("Bold", 16)
         c.drawString(62, 806, "DealTrace")
         c.setFont("Body", 9)
-        c.drawRightString(547, 808, "DEAL AUTOPSY     /     INVESTIGATION")
+        c.drawRightString(547, 808, section)
         c.setFillColor(HexColor(SOFT))
         c.setFont("Body", 8)
         c.drawString(48, 33, "Private   /   Generated " + created)
-        c.drawRightString(547, 33, f"Evidence dossier    /    {doc.page:02}")
+        c.drawRightString(547, 33, f"{title}    /    {doc.page:02}")
 
+    return buf, doc, frame
+
+
+def dossier(view, batch, group, model):
+    buf, doc, frame = document(
+        "Evidence dossier", "DEAL AUTOPSY     /     INVESTIGATION"
+    )
     s = view["state"]
     origin = {
         INDIA: "India · Generated",
@@ -234,5 +241,91 @@ def dossier(view, batch, group, model):
     )
     if batch:
         story.append(text("Batch SHA-256   " + batch, 8, SOFT))
+    doc.build(story, onFirstPage=frame, onLaterPages=frame)
+    return buf.getvalue()
+
+
+def grid(rows, widths):
+    table = Table(
+        [
+            [text(cell, 9, INK if i else SOFT, not i) for cell in row]
+            for i, row in enumerate(rows)
+        ],
+        colWidths=widths,
+        repeatRows=1,
+    )
+    table.setStyle(
+        TableStyle(
+            [
+                (
+                    "ROWBACKGROUNDS",
+                    (0, 0),
+                    (-1, -1),
+                    [HexColor("#edf3f6"), HexColor("#ffffff")],
+                ),
+                ("VALIGN", (0, 0), (-1, -1), "TOP"),
+                ("TOPPADDING", (0, 0), (-1, -1), 6),
+                ("BOTTOMPADDING", (0, 0), (-1, -1), 6),
+            ]
+        )
+    )
+    return table
+
+
+def outlook(ledger, cutoff):
+    buf, doc, frame = document("Revenue outlook", "PLANNING     /     FORECAST")
+    f = ledger["forecast"]
+    values = [["Method", "MAE · INR", "RMSE · INR", "WAPE"]]
+    for name, m in ledger["metrics"].items():
+        if m:
+            values.append(
+                [
+                    "Equal blend" if name == "expected" else name.title(),
+                    f"{m['mae']:,.0f}",
+                    f"{m['rmse']:,.0f}",
+                    f"{m['wape']:.2%}" if m["wape"] is not None else "—",
+                ]
+            )
+    story = [
+        text("India · Fictional data    /    " + f["month"], 11, TEAL, True),
+        text(money(f["expected"]), 23, INK, True),
+        text("Expected monthly wins   /   Cutoff " + stamp(cutoff), 10, SOFT),
+        Spacer(1, 12),
+        text("Opening pipeline", 13, INK, True),
+        text(
+            f"{f['open_count']} unresolved opportunities worth {money(f['pipeline'])}. The trailing six months of wins from opening deals divided by their total opening exposure gives a realization rate of {f['weight']:.2%}."
+        ),
+        text(
+            f"Equal blend of pipeline × realization ({money(f['weighted'])}) and the last three months’ average ({money(f['moving'])})."
+        ),
+        Spacer(1, 8),
+        text("Downside to upside", 13, INK, True),
+        text(money(f.get("low")) + "  to  " + money(f.get("high")), 12, TEAL, True),
+        text(
+            "10th and 90th residual ranks from up to 18 earlier forecasts. Requires six errors. This range carries no coverage guarantee.",
+            9,
+            SOFT,
+        ),
+        Spacer(1, 12),
+        text(
+            f"Rolling replay   /   {ledger['evaluated']} completed months",
+            13,
+            INK,
+            True,
+        ),
+        grid(values, [120, 130, 130, 110]),
+        Spacer(1, 12),
+        text(
+            "Revenue is counted when a win becomes visible. All methods use only records available before each UTC month. WAPE divides total absolute error by total revenue. Zero months remain in the test.",
+            9,
+            SOFT,
+        ),
+        text(
+            "Use Download ledger in Forecast for monthly results and event IDs. Generated India batch SHA-256",
+            9,
+            SOFT,
+        ),
+        text(INDIA, 8, SOFT),
+    ]
     doc.build(story, onFirstPage=frame, onLaterPages=frame)
     return buf.getvalue()

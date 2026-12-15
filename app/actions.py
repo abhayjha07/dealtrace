@@ -66,7 +66,7 @@ def queue(conn, f):
         "Snoozed": "snooze>today",
         "Overdue": "not hidden and due<today",
         "Upcoming": "not hidden and due between today and today+7",
-        "Missing": "missing",
+        "Missing": "missing or authority is null or authority='No'",
         "Changes": "changed>=:cutoff-interval '7 days'",
         "Proposal": "stage ilike 'proposal' and idle>=:days",
         "All": "true",

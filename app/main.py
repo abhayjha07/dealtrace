@@ -356,3 +356,33 @@ def provider():
 @app.post("/provider/verify")
 def verify_provider():
     return provider_info(True)
+
+
+@app.get("/forecast.pdf", response_class=Response)
+def forecast_pdf(batch: str, as_of: AwareDatetime):
+    from .dossier import outlook
+
+    report = forecast_months(batch, as_of)
+    if "unavailable" in report:
+        raise HTTPException(422, report["unavailable"])
+    return Response(
+        outlook(report, as_of),
+        media_type="application/pdf",
+        headers={
+            "Content-Disposition": 'attachment; filename="DealTrace-forecast.pdf"'
+        },
+    )
+
+
+@app.post("/opportunities/export.csv", response_class=Response)
+def opportunities_csv(filters: Filters):
+    from .metrics import export_records
+
+    with engine.connect() as conn:
+        return Response(
+            export_records(conn, filters),
+            media_type="text/csv",
+            headers={
+                "Content-Disposition": 'attachment; filename="DealTrace-records.csv"'
+            },
+        )

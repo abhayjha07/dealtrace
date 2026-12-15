@@ -5,6 +5,7 @@ import { download } from "./Investigation";
 import type { Scope } from "./Business";
 type Answer = {
   question: string;
+  context: string;
   mode: string;
   note: string;
   cutoff: string;
@@ -67,7 +68,7 @@ export function Assistant({
         body: JSON.stringify({
           filters: JSON.parse(body),
           question,
-          previous: a?.question ?? "",
+          previous: a?.context ?? "",
         }),
       });
       if (!t.signal.aborted) {

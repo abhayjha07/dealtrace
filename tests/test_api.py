@@ -361,3 +361,109 @@ def test_provider_cannot_invent_tool(client, monkeypatch):
         ).status_code
         == 502
     )
+
+
+def test_review_log_cutoff_and_queue(client):
+    batch = client.post("/demo").json()["batch_id"]
+    path = "/opportunities/D103/reviews"
+    body = {
+        "batch": batch,
+        "note": "Personal only",
+        "status": "Review",
+        "due": "2026-01-01",
+    }
+    assert client.post(path, json=dict(body, created_at=EARLY)).status_code == 422
+    assert client.post(path, json=dict(body, batch="other")).status_code == 404
+    assert client.post(path, json=body).is_success
+    assert client.get(path, params={"as_of": EARLY}).json() == []
+    f = {"as_of": "2090-01-01T00:00:00Z", "batch": batch}
+
+    def queue(view, at=f["as_of"]):
+        return client.post("/actions", json=dict(f, view=view, as_of=at)).json()
+
+    assert queue("Overdue")[0]["note"] == "Personal only"
+    assert queue("Overdue", EARLY) == []
+    assert (
+        "Personal only" not in client.get("/opportunities/D103/timeline", params=f).text
+    )
+    assert client.post(path, json=dict(body, status="Snoozed")).status_code == 422
+    assert client.post(
+        path, json=dict(body, status="Snoozed", snooze="2091-01-01")
+    ).is_success
+    assert queue("Snoozed") and not queue("Ready")
+    assert client.post(path, json=dict(body, status="Complete")).is_success
+    assert not queue("Snoozed") and queue("Complete")
+    assert len(client.get(path, params=f).json()) == 3
+
+
+def test_dossier_visibility_and_long_literal_text(client):
+    from io import BytesIO
+    from pypdf import PdfReader
+
+    ev = EV.replace(
+        b"Discovery call", b"<b>literal</b> " + b"abc " * 1800 + b"end-marker"
+    )
+    assert upload(client, ev=ev).is_success
+    r = client.get("/opportunities/D101/dossier.pdf", params={"as_of": EARLY})
+    assert r.headers["content-type"] == "application/pdf"
+    pages = PdfReader(BytesIO(r.content)).pages
+    text = " ".join(page.extract_text() for page in pages)
+    assert len(pages) > 1 and "end-marker" in text and "<b>literal</b>" in text
+    assert "E01" in text and "E02" in text and "E03" not in text and "E04" not in text
+    assert "incumbent" not in text and "payment terms" not in text
+
+
+def test_csv_scope_and_spreadsheet_safety(client):
+    import csv
+
+    batch = upload(client, ev=EV.replace(b"Demo Lotus", b"=Demo Lotus")).json()[
+        "batch_id"
+    ]
+    r = client.post(
+        "/opportunities/export.csv", json={"as_of": EARLY, "batch": batch, "q": "D101"}
+    )
+    rows = list(csv.DictReader(r.text.splitlines()))
+    assert len(rows) == 1 and rows[0]["name"].startswith("'=")
+    assert rows[0]["stage"] == "Proposal" and rows[0]["outcome"] == ""
+    assert rows[0]["batch"] == batch and rows[0]["first_id"] == "E01"
+
+
+def test_comparison_pages(client):
+    client.post("/demo")
+
+    def page(i):
+        return client.get(
+            "/opportunities/D101/comparison",
+            params={"as_of": LATE, "page": i, "size": 2},
+        ).json()
+
+    a, b, c = map(page, (1, 2, 3))
+    assert a["size"] == b["size"] == c["size"] == 3 and c["members"] == []
+    assert len({r["id"] for r in a["members"] + b["members"]}) == 3
+    assert a["members"][0]["outcome"] == "won"
+
+
+def test_analyst_filters_and_follow_up(client, monkeypatch):
+    monkeypatch.delenv("ANALYST_MODEL", raising=False)
+    batch = client.post("/demo").json()["batch_id"]
+    f = {"batch": batch, "as_of": "2026-02-02T00:00:00Z"}
+
+    def ask(q, prev=""):
+        return client.post("/ask", json={"question": q, "filters": f, "previous": prev})
+
+    answer = ask("Which opportunities have remained inactive for 21 days?").json()
+    assert answer["rows"][0]["id"] == "D103"
+    follow = ask("What about South?", answer["context"]).json()
+    evidence = ask("Which records support this conclusion?", follow["context"]).json()
+    assert (
+        evidence["applied"]["days"] == 21 and evidence["applied"]["region"] == "South"
+    )
+    assert ask("Pipeline since last month").json()["rows"][0]["id"] == "D103"
+    assert ask("inactive 0 days").status_code == 422
+    assert ask("pipeline 2026-02-31").status_code == 422
+    assert client.get("/provider").json()["fallback"]
+    assert client.get("/forecast.pdf", params=f).status_code == 422
+    assert (
+        client.post("/demo", headers={"Origin": "https://example.org"}).status_code
+        == 403
+    )

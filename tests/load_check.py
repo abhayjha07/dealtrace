@@ -43,13 +43,15 @@ def summary(samples):
 if __name__ == "__main__":
     result = {}
     with httpx.Client(base_url="http://127.0.0.1:8765", timeout=40) as client:
+        original = list(routes)
+        routes["peers_page"] = (routes["peers"][0] + "&size=25", None)
+        routes["forecast"] = ("/forecast?batch=" + INDIA + "&as_of=" + at, None)
+        routes["queue"] = ("/actions", {"as_of": at})
         for name in routes:
             request(name)
             result[name] = summary([request(name) for _ in range(30)])
         with ThreadPoolExecutor(4) as workers:
-            result["four_workers"] = summary(
-                list(workers.map(request, list(routes) * 8))
-            )
+            result["four_workers"] = summary(list(workers.map(request, original * 8)))
             result["four_workers"].pop("bytes")
     Path(sys.argv[1]).write_text(json.dumps(result, indent=2))
     print(result)

@@ -1,3 +1,4 @@
+import { download } from "./Investigation";
 import { growth } from "./numbers.ts";
 import { useEffect, useState } from "react";
 import { api, money, stamp } from "./api";
@@ -177,6 +178,8 @@ export function Business({
   at: string;
   historical: boolean;
 }) {
+  const [exportError, setExportError] = useState(""),
+    [exporting, busy] = useState(false);
   const [more, expand] = useState(false),
     [refresh, retry] = useState(0);
   const body = JSON.stringify({ ...scope, batch, as_of: at });
@@ -332,12 +335,40 @@ export function Business({
           ))}
       </div>
       {page === "Opportunities" && (
-        <input
-          placeholder="Search opportunity or ID"
-          aria-label="Search records"
-          value={String(scope.q || "")}
-          onChange={(e) => edit("q", e.target.value)}
-        />
+        <div className="tools">
+          <button
+            disabled={exporting || !t?.n}
+            onClick={async () => {
+              busy(true);
+              setExportError("");
+              try {
+                const res = await fetch("/api/opportunities/export.csv", {
+                  method: "POST",
+                  body,
+                  headers: { "Content-Type": "application/json" },
+                });
+                if (!res.ok) throw Error();
+                download(
+                  "records-" + at.slice(0, 10) + ".csv",
+                  await res.text(),
+                );
+              } catch {
+                setExportError("CSV unavailable. Try again.");
+              } finally {
+                busy(false);
+              }
+            }}
+          >
+            {exporting ? "Exporting…" : "Export filtered CSV"}
+          </button>
+          {exportError && <span role="alert">{exportError}</span>}
+          <input
+            placeholder="Search opportunity or ID"
+            aria-label="Search records"
+            value={String(scope.q || "")}
+            onChange={(e) => edit("q", e.target.value)}
+          />
+        </div>
       )}
       {error ? (
         <button onClick={() => retry(refresh + 1)}>{error} · Retry</button>

@@ -20,7 +20,7 @@ class Ask(BaseModel):
     previous: str = Field("", max_length=400)
 
 
-class Tool(BaseModel):
+class Tool(BaseModel, extra="forbid"):
     tool: Literal[
         "idle",
         "missing",
@@ -79,7 +79,9 @@ def route(question):
 def respond(conn, f, tool, mode, question=""):
     rows = []
     note = ""
-    if tool == "forecast":
+    if tool == "movement" and "since last month" in question:
+        rows, note = pipeline_changes(conn, f)
+    elif tool == "forecast":
         from .forecast import forecast
 
         ledger = forecast(conn, f.as_of, f.batch)
@@ -148,7 +150,11 @@ def respond(conn, f, tool, mode, question=""):
         note = "Declining wins / known closures across successive observed opening quarters. Small and immature cohorts may mislead."
     elif tool != "unknown":
         key = "month" if tool == "movement" else tool
-        data = measure(conn, f).get(key, [])
+        stats = measure(conn, f)
+        data = stats.get(key, [])
+        mean_cycle = stats["total"][0]["cycle"]
+        if key == "rep" and mean_cycle is not None and "long" in question:
+            data = [r for r in data if r["known"] >= 3 and r["cycle"] > mean_cycle]
         if key == "channel":
             data = sorted(
                 data, key=lambda r: r["wins"] / (r["known"] or 1), reverse=True
@@ -187,14 +193,17 @@ def respond(conn, f, tool, mode, question=""):
                 stat = f"{r['n']} opened · {r['known']} since closed · {r['wins']} wins · ₹{r['revenue'] or 0:,.0f} observed won value"
             rows.append({"field": key, "value": v, "fact": f"{v} · {stat}"})
         note = "First-observation cohorts through the cutoff. Partial periods may be incomplete."
+        if key == "rep" and mean_cycle is not None and "long" in question:
+            note = f"Above the filtered mean of {mean_cycle:.1f} days, with at least three closures. Descriptive comparison."
     return {
+        "context": question[:400],
         "applied": f.model_dump(),
         "mode": mode,
         "cutoff": f.as_of,
         "tool": tool,
         "rows": rows,
         "note": note
-        if rows
+        if rows or (tool == "movement" and "since last month" in question)
         else "No supported findings. Check recorded evidence, scope and question. Deal-specific questions are available in Deal Autopsy.",
     }
 
@@ -225,8 +234,6 @@ def interpret(request):
             )
         except ValueError as exc:
             raise HTTPException(422, "Use valid ISO dates.") from exc
-    if "since last month" in q:
-        params["start"] = (at.date().replace(day=1) - timedelta(days=1)).replace(day=1)
     if hits := re.findall(r"\bq([1-4])\s+(20\d\d)", q):
         quarter, year = hits[-1]
         params["quarter"] = f"{year}-Q{quarter}"
@@ -245,6 +252,8 @@ def interpret(request):
         found = re.findall(r"\b(?:" + "|".join(options) + r")\b", q, re.IGNORECASE)
         if found:
             params[field] = found[-1].title()
+    if params.get("start") and params.get("end") and params["start"] > params["end"]:
+        raise HTTPException(422, "Start must precede end.")
     if "forecast" in q:
         tool, mode = "forecast", "Rules-based · forecast ledger"
     elif re.search(r"\breps?\b|representative", q):
@@ -280,3 +289,50 @@ def provider_info(verify=False):
         "verified": last_verified,
         "fallback": not active,
     }
+
+
+def pipeline_changes(conn, f):
+    import sqlalchemy as sa
+
+    from .metrics import population
+
+    conn.execute(sa.text("SET LOCAL TIME ZONE 'UTC'"))
+    start = (
+        f.as_of.astimezone(UTC).replace(
+            day=1, hour=0, minute=0, second=0, microsecond=0
+        )
+        - timedelta(days=1)
+    ).replace(day=1)
+    sql, params = population(f)
+
+    def active(cutoff):
+        query = sql + "select id,amount,stage from population where outcome is null"
+        return {
+            r.id: (r.amount, r.stage)
+            for r in conn.execute(sa.text(query), dict(params, cutoff=cutoff))
+        }
+
+    before = active(start - timedelta(microseconds=1))
+    after = active(f.as_of)
+
+    def describe(a):
+        return f"{len(a)} open, ₹{sum(n or 0 for n, _ in a.values()):,.0f} known value"
+
+    def label(a):
+        if a is None:
+            return "outside open set"
+        amount, stage = a
+        return (
+            (stage or "unknown stage")
+            + " · "
+            + (f"₹{amount:,.0f}" if amount is not None else "unknown value")
+        )
+
+    changes = sorted(
+        k for k in before.keys() | after.keys() if before.get(k) != after.get(k)
+    )
+    note = f"Before {start.date()} UTC: {describe(before)}. At cutoff: {describe(after)}. {len(changes)} changes to membership, stage or value. First 25 by ID. Filters apply at both snapshots."
+    return [
+        {"id": k, "fact": label(before.get(k)) + " → " + label(after.get(k))}
+        for k in changes[:25]
+    ], note

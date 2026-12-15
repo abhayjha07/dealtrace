@@ -135,3 +135,25 @@ def movement(conn, f):
         select previous,stage,count(*) n from paths where previous is not null and previous<>stage
         group by previous,stage order by previous,stage"""
     return [dict(r) for r in conn.execute(sa.text(sql), params).mappings()]
+
+
+def export_records(conn, filters):
+    import csv
+    from io import StringIO
+
+    def safe(value):
+        if isinstance(value, str) and value.lstrip().startswith(("=", "+", "-", "@")):
+            return "'" + value
+        return value
+
+    conn.execute(sa.text("SET LOCAL TIME ZONE 'UTC'"))
+    sql, params = population(filters)
+    sql += f"""select id,name,opened,touched,stage,outcome,amount as amount_inr,first_id
+    from population order by {filters.sort} {"desc" if filters.descending else "asc"} nulls last,id"""
+    result = conn.execute(sa.text(sql), params)
+    out = StringIO()
+    writer = csv.writer(out)
+    writer.writerow(["batch", "as_of", *result.keys()])
+    for row in result:
+        writer.writerow([safe(filters.batch), filters.as_of, *(safe(x) for x in row)])
+    return out.getvalue()

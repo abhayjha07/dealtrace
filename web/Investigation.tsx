@@ -1,4 +1,4 @@
-import { useState, useRef } from "react";
+import { useState, useRef, useEffect } from "react";
 import { type Timeline, type Context, useData, stamp, money } from "./api";
 import { Download, ZoomIn, ZoomOut } from "lucide-react";
 
@@ -115,6 +115,17 @@ export function Inspector({
   const first = Date.parse(sorted[0]?.recorded_at ?? at);
   const last = Date.parse(sorted.at(-1)?.recorded_at ?? at);
   const [draft, move] = useState(last);
+  const [playing, play] = useState(false);
+  useEffect(() => {
+    if (!playing) return;
+    const next = sorted.find((e) => Date.parse(e.recorded_at) > draft);
+    if (!next) {
+      play(false);
+      return;
+    }
+    const id = setTimeout(() => move(Date.parse(next.recorded_at)), 1100);
+    return () => clearTimeout(id);
+  }, [draft, playing, sorted]);
   const ev = data.events.find((e) => e.id === selected);
   return (
     <div className="inspector">
@@ -139,6 +150,26 @@ export function Inspector({
               <ZoomIn />
             </button>
           </div>
+          {first !== last && (
+            <div className="tools">
+              <button
+                onClick={() => {
+                  if (!playing && draft === last) move(first);
+                  play(!playing);
+                }}
+              >
+                {playing ? "Pause preview" : "Play records"}
+              </button>
+              <small>
+                Preview ·{" "}
+                {
+                  sorted.filter((e) => Date.parse(e.recorded_at) <= draft)
+                    .length
+                }{" "}
+                of {sorted.length} recorded · Apply to rewind
+              </small>
+            </div>
+          )}
           <div className="scroll">
             <div style={{ width: zoom * 100 + "%" }}>
               <input
@@ -148,11 +179,15 @@ export function Inspector({
                 max={last}
                 step="1"
                 value={draft}
-                onChange={(e) => move(+e.target.value)}
+                onChange={(e) => {
+                  play(false);
+                  move(+e.target.value);
+                }}
               />
               <div className="marks">
                 {sorted.map((e) => (
                   <button
+                    aria-label={"Rewind to " + e.id}
                     title={stamp(e.recorded_at) + " · " + e.detail}
                     key={e.id}
                     onClick={() => change(e.recorded_at)}

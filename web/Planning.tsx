@@ -97,6 +97,18 @@ export default function Planning({
         >
           Download ledger
         </button>
+        <a
+          className="pdf"
+          download
+          href={
+            "/api/forecast.pdf?batch=" +
+            encodeURIComponent(batch) +
+            "&as_of=" +
+            encodeURIComponent(at)
+          }
+        >
+          Forecast PDF
+        </a>
       </div>
       <div className="kpis">
         {[

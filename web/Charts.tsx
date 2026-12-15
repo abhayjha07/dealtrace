@@ -215,10 +215,22 @@ export function Plot({
       });
     }
     c.on("click", (p) => pick?.(labels[p.dataIndex]));
-    const observer = new ResizeObserver(() => c.resize());
-    observer.observe(root.current);
+    const host = root.current;
+    const observer = new ResizeObserver(() => {
+      // Suspense can hide the chart before cleanup. A zero-sized Sankey has no inverse transform.
+      if (
+        host.clientWidth > 0 &&
+        host.clientHeight > 24 &&
+        !c.isDisposed() &&
+        (c.getWidth() !== host.clientWidth ||
+          c.getHeight() !== host.clientHeight)
+      )
+        c.resize();
+    });
+    observer.observe(host);
     return () => {
       observer.disconnect();
+      instance.current = null;
       c.dispose();
     };
   }, [labels, series, kind, pick, table]);

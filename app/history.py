@@ -87,6 +87,9 @@ def compare(conn, deal_id, cutoff, page=1, size=None):
         del row["batch_id"]
         row["amount_inr"] = str(row["amount_inr"])
         members.append(row)
+    if size and page > 1 and not members:
+        summary = compare(conn, deal_id, cutoff, size=1)
+        return dict(summary, members=[])
     return {
         "as_of": cutoff,
         "members": members,

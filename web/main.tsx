@@ -862,6 +862,7 @@ function Shell({ initial }: { initial: Sources }) {
               query &&
               allowed.some(([v]) => v.toLowerCase() === query.toLowerCase())
             ) {
+              e.preventDefault();
               go(
                 allowed.find(
                   ([v]) => v.toLowerCase() === query.toLowerCase(),
@@ -870,6 +871,7 @@ function Shell({ initial }: { initial: Sources }) {
               return;
             }
             if (e.key === "Enter" && query && !cut) {
+              e.preventDefault();
               update({ q: query });
               go("Opportunities");
             }

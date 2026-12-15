@@ -39,6 +39,7 @@ export default function Actions({
     [page, go] = useState(1),
     [selected, select] = useState<Item>(),
     [version, reload] = useState(at),
+    [attempt, retry] = useState(0),
     [error, fail] = useState("");
   const [results, receive] = useState<{ key: string; rows: Item[] }>();
   const body = JSON.stringify({ ...filter, batch, page, as_of: version });
@@ -58,7 +59,7 @@ export default function Actions({
         if (!c.signal.aborted) fail(e.message);
       });
     return () => c.abort();
-  }, [body]);
+  }, [body, attempt]);
   function apply(v: typeof initial) {
     set(v);
     go(1);
@@ -139,9 +140,7 @@ export default function Actions({
           from the past week. Due dates come from your notes.
         </p>
         {error ? (
-          <button onClick={() => reload(new Date().toISOString())}>
-            {error} · Retry
-          </button>
+          <button onClick={() => retry((x) => x + 1)}>{error} · Retry</button>
         ) : !rows ? (
           <p role="status">Loading queue…</p>
         ) : !rows.length ? (
