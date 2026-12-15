@@ -1,116 +1,216 @@
+![DealTrace — Revenue intelligence and historical deal analysis](docs/media/banner.svg)
+
 # DealTrace
 
-A local sales operations workspace for reviewing deals from timestamped evidence. FastAPI and SQLAlchemy serve a React and TypeScript client. The bundled fleet software pipeline is entirely fictional. Nothing loads automatically into an empty database.
+**What did the sales team know before the deal was lost?** DealTrace lets revenue operations teams rewind an opportunity to a specific instant, inspect the records available then and compare it with similarly priced deals.
 
-[Desktop walkthrough](docs/rewind.gif) · [Mobile snapshot](docs/mobile.png) · [Verification and handoff](HANDOFF.md)
+[**Live demo**](https://abhayjha07.github.io/dealtrace/) · [Run locally](#start-locally) · [Eight recorded workflows](docs/TOUR.md) · [Engineering notes](docs/ENGINEERING.md) · [![Checks](https://github.com/abhayjha07/dealtrace/actions/workflows/checks.yml/badge.svg)](https://github.com/abhayjha07/dealtrace/actions/workflows/checks.yml)
+
+![Rewind the ₹12 lakh Lotus Logistics opportunity and watch delayed evidence appear](docs/media/rewind.gif)
+
+The demo runs entirely in your browser with **10,004 fictional opportunities and 77,322 events**. Choose **1 · Rewind D101** to follow the investigation above. Use the local edition for CSV imports, persistent reviews, the full analyst and custom reports.
+
+[Deal Autopsy](#deal-autopsy) · [Analytics](#revenue-analytics) · [Forecasting](#forecasting-and-scenarios) · [Models](#model-evaluation) · [Architecture](#architecture) · [Testing](#testing)
+
+## Deal Autopsy
+
+Lotus Logistics was considering a ₹12 lakh purchase. The buyer raised payment terms on January 9. Someone entered that conversation on January 14. A January 10 review must exclude it.
+
+| Cutoff in January 2026, UTC | Visible evidence | What the reviewer sees |
+|---|---|---|
+| 10th at 00:00 | E01, E02 | Discovery call, then Proposal. Outcome unavailable. |
+| 14th at 08:00 | E01–E03 | The January 9 request for revised payment terms appears. |
+| 19th at 09:00 | E01–E04 | The January 18 loss becomes visible. |
+
+For event $e$ and cutoff $t$, both clocks must pass.
+
+$$
+V(t)=\{e\mid t_{\mathrm{occurred}}(e)\le t \land t_{\mathrm{recorded}}(e)\le t\}
+$$
+
+```mermaid
+flowchart LR
+  A[Event occurred] --> C{Both times at or before cutoff?}
+  B[Entry recorded] --> C
+  C -->|Yes| D[Replay visible observations]
+  C -->|No| E[Exclude event]
+  D --> F[State and supporting event IDs]
+  F --> G[Timeline and report]
+```
+
+Each field keeps its last visible nonblank value. Only a visible closing event resolves the outcome. Missing evidence stays unavailable. Peers come from the same import batch within ±10% of the visible amount. Their win rate requires at least two known closures.
+
+[Side-by-side review](docs/media/comparison.png) · [January 10 investigation PDF](docs/release/D101.pdf) · [Scored example PDF](docs/release/IN00003.pdf)
+
+## Revenue analytics
+
+Start with a cohort, select a chart segment and inspect the underlying opportunities. The dashboard groups by first observation. Action Center ranks unresolved deals by follow-up date, inactivity, proposal status and missing information. Local notes have their own server timestamps and never overwrite CRM events.
+
+![Revenue overview, chart inspection and pipeline filtering](docs/media/overview.gif)
+
+With wins $W$, losses $L$, visible unresolved value $P$ and mean closed cycle in days $D$, the dashboard uses:
+
+$$
+r=\frac{W}{W+L},\qquad v=\frac{P r}{D}
+$$
+
+Velocity is an observed INR-per-day indicator. A missing denominator means the metric is unavailable.
+
+### Evidence-linked analyst
+
+Ask **Which opportunities have been inactive for 21 days?** Then ask **What about the South region?** Select a result to inspect its timeline. Local rules work without credentials. The full application accepts bounded analytical operations and runs parameterized SQL. An optional provider can classify a question or rank evidence. The server validates references and supplies numerical facts.
+
+[Analyst recording](docs/media/analyst.gif) · [Action Center recording](docs/media/actions.gif) · [Interactive charts](docs/media/analytics.gif)
+
+## Forecasting and scenarios
+
+[Forecast](https://abhayjha07.github.io/dealtrace/#forecast) uses the month a win first becomes visible. It replays each forecast before adding that month's actual. After twelve months of initial history, the synthetic series supports **35 rolling forecasts** from January 2024 through November 2026.
+
+| Method | MAE, ₹ Cr | RMSE, ₹ Cr | WAPE |
+|---|---:|---:|---:|
+| Previous month | 1.955 | 2.434 | 12.82% |
+| Three-month mean | 2.106 | 2.548 | 13.81% |
+| Same month last year | 3.154 | 4.580 | 20.68% |
+| Weighted opening pipeline | 1.656 | 2.021 | **10.86%** |
+| Fixed equal blend | 1.814 | 2.174 | 11.90% |
+
+The weighted method led this replay. The displayed forecast keeps the predefined equal blend of weighted pipeline and recent average to avoid choosing a winner on the same months used to assess it.
+
+<details>
+<summary>Forecast formulas and uncertainty</summary>
+
+Let $P_t$ be opening pipeline and $B_t$ the value won during month $t$ from its opening deals. The weight is a trailing realization ratio, not a sum of individual classifier scores.
+
+$$
+\widehat R_t=P_t\frac{\sum_{i=1}^{6}B_{t-i}}{\sum_{i=1}^{6}P_{t-i}}
+$$
+
+For signed errors $e_t$ and actuals $y_t$ across $n$ months:
+
+$$
+\mathrm{MAE}=\frac{\sum_t |e_t|}{n},\quad
+\mathrm{RMSE}=\sqrt{\frac{\sum_t e_t^2}{n}},\quad
+\mathrm{WAPE}=\frac{\sum_t |e_t|}{\sum_t y_t}
+$$
+
+Zero months stay in the evaluation. WAPE is unavailable when total revenue is zero. The downside and upside use residual ranks from up to 18 prior errors. They carry no coverage guarantee.
+
+</details>
+
+[Scenarios](https://abhayjha07.github.io/dealtrace/#scenarios) lets you vary conversion, deal size, capacity, follow-up time, discounts and hiring cost. Compare named cases and export the assumptions. These are hypothetical calculations. The fictional backtest cannot establish commercial accuracy or causal effects.
+
+[Forecast replay](docs/media/forecast.gif) · [Scenario recording](docs/media/scenarios.gif) · [Forecast PDF](docs/release/forecast.pdf)
+
+## Model evaluation
+
+| Dataset | ROC-AUC | Average precision | F1 | Balanced accuracy | Brier | Log loss |
+|---|---:|---:|---:|---:|---:|---:|
+| Generated India | 0.591 | 0.514 | 0.332 | 0.544 | 0.241 | 0.674 |
+| Maven | 0.500 | 0.635 | 0.777 | 0.500 | 0.232 | 0.656 |
+| Salvirt | 0.795 | 0.750 | 0.767 | 0.745 | 0.180 | 0.541 |
+
+- **India** provides two clocks and known provenance for testing replay. The logistic model is eligible only for generated opportunities still unresolved at day 14, with that snapshot in 2026. Independent outcome noise limits ranking. Additional engagement features failed to improve discrimination consistently across days 7, 14 and 30. The original classifier stays in place.
+- **Maven** is fictional. The constant prior had the best validation log loss. Predicting the common class produces a high F1 here despite zero ranking skill.
+- **Salvirt** has 448 retrospective rows. Identical input profiles stayed together across folds. The repeated grouped evaluation lacks an independent temporal holdout. Neither external benchmark has the recording history needed for deal rewind.
+
+```mermaid
+flowchart LR
+  A[Generated events] --> B[Open at day 14]
+  B --> C[Temporal partitions]
+  C --> D[Fit encoder on training data]
+  D --> E[Compare four classifiers]
+  E --> F[Validate and calibrate]
+  F --> G[Evaluate known 2026 outcomes]
+  F --> H[Checksummed local model]
+  H --> I[Eligible replay and contributions]
+```
+
+For logistic score $z$ and fitted calibration parameters $a,b$, the served probability and Brier score are
+
+$$
+z=\beta_0+\beta^\top x,\qquad p=\frac{1}{1+\exp(-(az+b))},\qquad
+\mathrm{Brier}=\frac{1}{n}\sum_{i=1}^{n}(p_i-y_i)^2
+$$
+
+The public example for **IN00003** shows saved contributions. Live inference requires trusted local artifacts. A stronger evaluation needs real longitudinal CRM records with reliable entry times, repeated accounts, directed interactions and an unseen future cohort.
+
+[Model Lab](https://abhayjha07.github.io/dealtrace/#model-lab) · [Full evaluation](docs/EVALUATION.md) · [Horizon study and benchmarks](docs/release/REPORT.md) · [Model PDF](docs/release/models.pdf)
+
+## Architecture
+
+```mermaid
+flowchart LR
+  UI[React and TypeScript] --> API[FastAPI]
+  UI --> CH[ECharts]
+  API --> S[History and analytics]
+  API --> M[Local model inference]
+  API --> Q[Evidence analyst]
+  Q -. Optional ranking .-> L[Compatible LLM]
+  Q --> S
+  S --> DB[(PostgreSQL)]
+  M --> DB
+  API --> PDF[ReportLab]
+```
+
+The diagram describes the local application. The [public edition](docs/ENGINEERING.md#public-edition) replaces HTTP operations with in-browser calculations over a downloadable fictional fixture. It makes no provider calls and cannot write to a shared database.
+
+```mermaid
+erDiagram
+    IMPORT_BATCHES ||--o{ OPPORTUNITIES : contains
+    IMPORT_BATCHES ||--o{ DEAL_EVENTS : records
+    OPPORTUNITIES ||--o{ DEAL_EVENTS : has
+    OPPORTUNITIES ||--o| OPENING_PROFILES : describes
+    DEAL_EVENTS ||--o{ OPENING_PROFILES : supports
+    OPPORTUNITIES ||--o{ REVIEW_LOG : receives
+```
+
+- **app/** contains API routes, imports, replay, analytics, forecasting, training and reporting.
+- **web/** contains the TypeScript client and public data adapter.
+- **migrations/** versions the schema. **samples/** contains the four-deal fixture.
+- **demo/** holds public fictional data. **tests/** and **docs/** contain checks, reports and recorded examples.
 
 ## Start locally
 
-Use Python 3.14, PostgreSQL 16 command-line tools and Node.js with npm (tested with Node 26). From the repository root in terminal one, run
+Use Python 3.14, Node.js 26 with npm and PostgreSQL 16 tools on PATH. Run as an ordinary user. On macOS with Homebrew, add `$(brew --prefix postgresql@16)/bin` to PATH.
 
 ```sh
-export PATH="$(brew --prefix postgresql@16)/bin:$PATH"
+git clone https://github.com/abhayjha07/dealtrace.git
+cd dealtrace
 python3 -m venv .venv
-source .venv/bin/activate
-python -m pip install -r requirements.txt
-test -f .env || cp .env.example .env
-./db.sh start
-alembic upgrade head
-uvicorn app.main:app --host 127.0.0.1 --port 8765
+. .venv/bin/activate
+python -m pip install -r requirements-dev.txt
+npm --prefix web ci
+cp .env.example .env
+./start.sh
 ```
 
-In terminal two, from the same repository root, run
+Open [localhost:5173](http://localhost:5173) and select **Load demo**. The script starts a private PostgreSQL cluster, applies Alembic migrations and runs FastAPI and Vite. Stop the application with Ctrl-C. Use `./db.sh stop` to stop PostgreSQL.
+
+For the full synthetic workspace, run the following once in a second terminal from the project root, then reload the browser.
 
 ```sh
-cd web
-npm ci
-npm run dev
+. .venv/bin/activate
+python -m app.prepare --fictional-only
 ```
 
-Open [DealTrace](http://localhost:5173). Vite forwards /api/ to [FastAPI](http://127.0.0.1:8765/docs). Stop both foreground processes with Ctrl-C, then run `./db.sh stop` from the root. For subsequent starts skip installation and activate the virtual environment again.
+This skips external downloads. See [optional training and provider setup](docs/ENGINEERING.md), [CSV contract](docs/ENGINEERING.md#csv-contract), [API examples](docs/ENGINEERING.md#try-the-api) and [Docker Compose](docs/ENGINEERING.md#optional-containers). Only configure a provider approved to handle visible CRM evidence.
 
-The local helper creates a dedicated .pgdata cluster with TCP disabled and a private Unix socket. The hostless example URL uses that socket. For an existing development database set DATABASE_URL to a full postgresql+psycopg URL with a host and skip db.sh.
-
-## Two-minute review
-
-1. Click **Load demo** to import samples/opportunities.csv and samples/events.csv through the same validation path as uploads. Repeating it is safe. Select Lotus Logistics (D101) and try a current stage filter.
-2. Click **10 Jan 2026**. Search, stages, counts and pagination reset to the visible pipeline. D101 shows ₹12,00,000 and Proposal with an unavailable outcome. Click E02 to focus the proposal record. The rail marks recording dates, and only visible records get markers.
-3. Ask **What changed in this deal?** Click a citation. Then ask **How do similar deals compare?** and click the cohort link to inspect peer IDs and amounts. Three peers have no known outcomes at this point.
-4. Enter 19 Jan 2026 at 08:59:59 UTC and press **Rewind**. E03 is now available. Click **19 Jan · 09:00** to see E04. Ask about warning signs and inspect the delayed entry. **Return to latest** restores the current pipeline and enables import.
-5. Open **Import CSV** for sample downloads. Upload the same pair for duplicate feedback. Use fresh IDs for new deals. A file with no events gives current pipeline values only.
-
-## Comparison and analyst
-
-The comparison query uses the most recent visible nonblank amount for each deal, requires the same demo flag and includes amounts within ±10% of the target, inclusive. It excludes the target and missing amounts. Wins divided by visible won or lost closures is displayed only with at least two known outcomes. This is a descriptive small sample. It cannot establish causation. The original four deals suffice to show both insufficient evidence and a rate.
-
-Deal Autopsy offers six focused questions. See [engineering notes](docs/ENGINEERING.md) for business queries, planning, review tracking and exports. With no credentials it runs local rules. Warning candidates are mentions of payment terms, pricing, budget or discount, and recording lags of at least 24 hours. For optional AI ranking set ANALYST_KEY and ANALYST_MODEL in the server .env, optionally change ANALYST_URL to a trusted chat-completions endpoint with JSON object support, and restart FastAPI. Never prefix these variables with VITE_.
-
-Asking a question with a configured provider transmits relevant visible event IDs, text, stage and timestamps or an aggregate comparison, plus the focus and cutoff. Only use records you may share. The provider chooses evidence and interpretation categories from a closed list. The server checks every pair, renders facts from the records and keeps suggested interpretations separate. No model-generated SQL or free-form factual claims run. Unsupported responses and timeouts return a retryable error.
-
-## Checks
+## Testing
 
 ```sh
-source .venv/bin/activate
-python -m pip install ruff==0.17.7
+. .venv/bin/activate
 alembic check
-python -m pytest -q
 ruff check app migrations tests
-(cd web && npm run lint && npm run build)
+ruff format --check app migrations tests
+python -m pytest -q
+python tests/publication.py
+(cd web && npm run lint && npm test && npm run build && npm run demo)
 ```
 
-Pytest creates and removes isolated PostgreSQL schemas. For optional Chromium regression checks, leave Vite running, stop the regular API and run the following from the root with the virtual environment and PostgreSQL tools on PATH. These checks import fictional test rows into a newly created database.
+The clean installation runs 40 Python tests and skips two requiring offline artifacts. The prepared workspace runs 42. There are 16 frontend tests. [CI](.github/workflows/checks.yml) also exercises a disposable PostgreSQL instance and the static build in Chromium.
 
-```sh
-python -m pip install playwright==1.66.0
-python -m playwright install chromium
-db="dealtrace_browser_$$"
-createdb -h "$(cat .pgdata/socket-dir)" -U dealtrace "$db" &&
-(
-  export DATABASE_URL="postgresql+psycopg://dealtrace@/$db"
-  export ANALYST_KEY='' ANALYST_MODEL=''
-  alembic upgrade head || exit 1
-  uvicorn app.main:app --port 8765 &
-  server=$!
-  trap 'kill "$server"' EXIT
-  sleep 2
-  kill -0 "$server" && DISPOSABLE_DB=yes python tests/browser.py
-)
-```
+## License and attribution
 
-## Try the API
+The author has not selected a software license. Public visibility alone grants no general redistribution license. Third-party materials retain their own terms.
 
-In another terminal in this folder run
-
-```sh
-base=http://127.0.0.1:8765
-curl -fsS "$base/health"
-curl -fsS -F opportunities=@samples/opportunities.csv -F events=@samples/events.csv "$base/import"
-curl -fsS "$base/opportunities?q=lotus&page=1&size=10"
-curl -fsS "$base/opportunities/D101/timeline?as_of=2026-01-10T00:00:00Z" | python3 -m json.tool
-```
-
-Search reads current snapshots by name or ID with case-insensitive substring matching. Pages start at 1 and size defaults to 25 (maximum 100). Add as_of to GET /opportunities for historical search and stage for an exact stage filter. GET /opportunities/{id}/comparison takes the same as_of as the timeline. POST /opportunities/{id}/analyst accepts JSON with as_of and focus (warnings, changes, comparison, prediction, before or peers). POST /demo loads the fixtures. Always supply a zoned as_of. Use Z or URL-encode a positive offset sign as %2B.
-
-| D101 cutoff in UTC | Visible IDs | Evidence |
-| --- | --- | --- |
-| Jan 10, 2026 00:00 | E01, E02 | E01 establishes Demo Lotus Logistics and ₹12 lakh. E02 changes Discovery to Proposal. Outcome unavailable. |
-| Jan 14, 2026 08:00 | E01–E03 | The Jan 9 payment terms note was first recorded here. |
-| Jan 19, 2026 09:00 | E01–E04 | E04 reveals the Jan 18 loss. |
-
-Both timestamps must be at or before the cutoff. Events replay in occurrence order, then recording time, then ID. The last visible nonblank observation of each field supplies its value and supporting_event_ids entry. Only won or lost events establish an outcome. Missing evidence gives null and an entry in unavailable. Unknown IDs and deals with no visible events both return an empty history. The API trusts the CRM's recorded_at and free text. Supply contemporaneous observations only, without retrospective summaries.
-
-## CSV contract
-
-Use UTF-8 comma-separated files with a header, one record per row and standard CSV quoting. Column order is flexible. Unknown or repeated headers fail. Whitespace is trimmed. Blank optional values are omitted. Multipart fields are opportunities and optionally events.
-
-| File | Required columns | Optional columns |
-| --- | --- | --- |
-| opportunities.csv | id, name, amount_inr, stage, outcome | is_demo |
-| events.csv | id, opportunity_id, occurred_at, recorded_at, kind, detail | name, amount_inr, stage, is_demo |
-
-- IDs are unique per table across batches. Use ASCII letters, digits, hyphens, underscores and periods, excluding . and .. alone. Each event references an opportunity in this upload.
-- amount_inr accepts up to 14 whole digits and up to two decimal places, without grouping, signs or currency symbols. API amounts are decimal strings.
-- outcome is open, won or lost. Event kind is activity, stage, won or lost. A stage change requires stage. Reserve won and lost stage labels for closing events. At most one closing event per deal, matching its current outcome. Missing history is allowed.
-- Both times use ISO 8601 with seconds, optional microseconds and Z or an offset like +05:30. recorded_at must be at or after occurred_at.
-- Use true or false for is_demo (default false). Every row must agree. The batch inherits the same flag.
-- A validation failure returns HTTP 422 with detail.file, detail.row (header is row 1) and detail.message for the first error. Both files are checked before inserting in one transaction. The SHA-256 batch ID covers the exact file bytes with a length prefix. Identical retries return duplicate=true. Changed files with existing IDs are rejected. DealTrace handles small in-memory uploads and has no update or merge operation.
+[Maven Analytics](https://mavenanalytics.io/data-playground/crm-sales-opportunities) labels its fictional CRM dataset Public Domain. [Marko Bohanec / Salvirt, B2B Sales data](https://huggingface.co/datasets/markobo/B2B_Sales_data) is licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Offline preparation normalizes missing values and delimiters. This repository includes aggregate findings, with no raw benchmark rows or trained estimators. See [provenance](docs/ENGINEERING.md#sources-and-rights), [font license](docs/bitstream-vera-license.txt) and [browser dependency notices](https://abhayjha07.github.io/dealtrace/notices.txt).
