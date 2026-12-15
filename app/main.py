@@ -1,16 +1,23 @@
 from pathlib import Path
 
 import sqlalchemy as sa
-from fastapi import FastAPI, Query, UploadFile
+from fastapi import FastAPI, HTTPException, Query, UploadFile
 from fastapi.responses import FileResponse
 from pydantic import AwareDatetime
 
 from .analyst import Question, answer
 from .db import deals, engine, events
-from .history import snapshots
+from .history import compare, snapshots
 from .imports import import_batch
 
 app = FastAPI(title="DealTrace")
+
+
+@app.middleware("http")
+async def no_cache(request, call_next):
+    response = await call_next(request)
+    response.headers["Cache-Control"] = "no-store"
+    return response
 
 
 @app.get("/health")
@@ -43,7 +50,6 @@ def demo():
 
 @app.get("/samples/{file}")
 def sample(file: str):
-    from fastapi import HTTPException
 
     if file not in ("opportunities.csv", "events.csv"):
         raise HTTPException(404)
@@ -132,7 +138,6 @@ def timeline(deal_id: str, as_of: AwareDatetime):
 
 @app.get("/opportunities/{deal_id}/comparison")
 def comparison(deal_id: str, as_of: AwareDatetime):
-    from .history import compare
 
     with engine.connect() as conn:
         return compare(conn, deal_id, as_of)

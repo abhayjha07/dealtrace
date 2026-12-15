@@ -23,82 +23,16 @@ import {
 import "@fontsource-variable/inter/index.css";
 import "./style.css";
 
-export type Deal = {
-  id: string;
-  name: string | null;
-  stage: string | null;
-  outcome: string | null;
-  amount_inr: string | null;
-  is_demo: boolean;
-};
-type EventRow = Deal & {
-  kind: string;
-  occurred_at: string;
-  recorded_at: string;
-  detail: string;
-};
-type Timeline = {
-  state: Deal;
-  events: EventRow[];
-  is_demo: boolean;
-  supporting_event_ids: Record<string, string>;
-};
-type Listing = { items: Deal[]; total: number; stages: string[] };
-export const money = (n: string | null) =>
-  n === null
-    ? "Unavailable"
-    : "₹" + Number(n).toLocaleString("en-IN", { maximumFractionDigits: 2 });
-const title = (name: string | null, demo: boolean) =>
-  demo ? name?.replace(/^Demo /, "") : name;
-export const stamp = (iso: string) =>
-  new Date(iso).toISOString().slice(0, 19).replace("T", " ") + " UTC";
-const day = (iso: string) =>
-  new Date(iso).toLocaleDateString("en-GB", {
-    day: "numeric",
-    month: "short",
-    timeZone: "UTC",
-  });
-export async function api(path: string, options?: RequestInit) {
-  const res = await fetch("/api" + path, { cache: "no-store", ...options });
-  if (!res.ok) {
-    const d = (await res.json().catch(() => null))?.detail;
-    throw Error(
-      d?.file
-        ? d.file + " · Row " + d.row + " · " + d.message
-        : typeof d === "string"
-          ? d
-          : "Request failed. Check the API and try again.",
-    );
-  }
-  return res.json();
-}
-export function useData<T>(path: string) {
-  const [value, set] = useState<{ path: string; data?: T; error?: string }>();
-  const [attempt, retry] = useState(0);
-  useEffect(() => {
-    const controller = new AbortController();
-    set(undefined);
-    api(path, { signal: controller.signal })
-      .then((data) => {
-        if (!controller.signal.aborted) set({ path, data });
-      })
-      .catch((e) => {
-        if (!controller.signal.aborted) set({ path, error: e.message });
-      });
-    return () => controller.abort();
-  }, [path, attempt]);
-  const active = value?.path === path ? value : undefined;
-  return {
-    data: active?.data,
-    status: active?.error ? (
-      <div role="alert">
-        {active.error} <button onClick={() => retry(attempt + 1)}>Retry</button>
-      </div>
-    ) : (
-      <p role="status">Loading…</p>
-    ),
-  };
-}
+import {
+  api,
+  useData,
+  type Listing,
+  type Timeline,
+  title,
+  day,
+  money,
+  stamp,
+} from "./api";
 function Importer({
   close,
   done,
@@ -298,7 +232,7 @@ function Pipeline({
     </aside>
   );
 }
-export type Context = { id: string; at: string; jump: Choose };
+
 function Review({
   id,
   cut,
@@ -356,7 +290,7 @@ function Review({
               type="datetime-local"
               required
               step="1"
-              defaultValue={at.slice(0, 19)}
+              defaultValue={new Date(at).toISOString().slice(0, 19)}
             />{" "}
             UTC{" "}
             <button className="primary">
@@ -374,9 +308,7 @@ function Review({
                   <button
                     title={"Rewind to " + stamp(e.recorded_at)}
                     key={e.id}
-                    onClick={() =>
-                      change(new Date(e.recorded_at).toISOString())
-                    }
+                    onClick={() => change(e.recorded_at)}
                   >
                     <i />
                     {day(e.recorded_at)}
@@ -501,7 +433,7 @@ function App() {
   }
   return (
     <>
-      <header>
+      <header inert={busy}>
         <div className="brand">
           <Layers />
           DealTrace
@@ -518,7 +450,7 @@ function App() {
       {(notice || busy) && (
         <div role="status">{busy ? "Loading demo…" : notice}</div>
       )}
-      <div className="workspace">
+      <div className="workspace" inert={busy}>
         <Pipeline
           key={now + cut}
           cut={cut}
@@ -534,7 +466,7 @@ function App() {
         />
         {id ? (
           <Review
-            key={id + now + cut}
+            key={JSON.stringify([id, now, cut])}
             id={id}
             cut={cut}
             at={cut || now}

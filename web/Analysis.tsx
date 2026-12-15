@@ -5,7 +5,7 @@ import {
   ArrowUpRight,
   ArrowRight,
 } from "lucide-react";
-import { type Context, type Deal, api, useData, stamp, money } from "./main";
+import { type Context, type Deal, api, useData, stamp, money } from "./api";
 type Member = Deal & { amount_source: string; outcome_source: string };
 type Summary = {
   size: number;
@@ -91,8 +91,8 @@ export default function Analysis({ id, at, jump }: Context) {
               </div>
             )}
             <p>
-              {c.wins} wins / {c.known} known outcomes · {c.size - c.known}{" "}
-              unknown
+              {c.wins} {c.wins === 1 ? "win" : "wins"} / {c.known} known
+              outcomes · {c.size - c.known} unknown
             </p>
             {c.rate === null && <p>Requires two known outcomes.</p>}
             <details tabIndex={-1} ref={details}>
