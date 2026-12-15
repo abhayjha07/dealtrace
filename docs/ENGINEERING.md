@@ -44,7 +44,7 @@ Calibration error uses ten equal-width bins weighted by sample count. PR-AUC use
 
 ## Architecture and storage
 
-Vite serves the TypeScript shell on loopback and strips /api when forwarding to FastAPI. The synchronous API uses one SQLAlchemy pool. PostgreSQL computes scoped snapshots and aggregations. There is no separate task queue or external CRM. Client pages are loaded on demand. Named views use browser storage scoped by dataset, with forecast month added for scenarios. Theme and sidebar settings are browser-wide. Conversation history lives in the active scope and clears on navigation or scope change. The side drawer writes only personal review entries.
+Vite serves the TypeScript shell on loopback (default port 5173, configurable via `VITE_PORT` and `API_TARGET`) and strips `/api` when forwarding to FastAPI. The synchronous API uses one SQLAlchemy pool, indexed on `deal_events (batch_id, recorded_at, occurred_at)` via Alembic revision `0ec518b475fa`. PostgreSQL computes scoped snapshots and aggregations. There is no separate task queue or external CRM. Client pages and chart sub-bundles are split and loaded on demand. Named views use browser storage scoped by dataset, with forecast month added for scenarios. Theme, collapsible navigation, and table column settings are browser-wide. Navigation links preserve `aria-current="page"`, support browser history (`pushState`/`popstate`/`hashchange`), and keep historical orientation across workspaces while explicitly gating Research pages that require latest snapshots. The side drawer writes only personal review entries.
 
 |Relation|Keys and meaning|
 |---|---|
@@ -102,7 +102,7 @@ Run `cd web && npm run demo`. The packaging script assembles dist-demo from bund
 
 The binary fixture is gzip-compressed JSON. Its records arrays contain opportunity ID, event ID, UTC occurrence and recording seconds, kind, description, observed name, INR and stage. Profiles contain opportunity ID, industry, product, rep, team, region, channel, budget, authority and competition. The export is limited to the two fictional batches with pinned IDs in app/history.py. It also contains the historical forecast ledger, aggregate model reports without high-error rows and one fixed IN00003 explanation. Do not export a new database wholesale. Never include notes, uploaded data, serialized classifiers or source benchmark rows.
 
-The browser reconstructs visible fields and calculations in web/demo.js. It has no API server. The entire fictional fixture is downloadable. Historical filtering here demonstrates the algorithm and is not a confidentiality control. Use the local edition to import, write notes, configure an analyst, produce a new PDF or score other eligible opportunities. Changes to scenarios, theme and filters stay in the browser. The sample reports have fixed cutoffs. Opening #forecast, #scenarios or #model-lab selects that workspace. Reloading starts a fresh investigation.
+The browser reconstructs visible fields and calculations in web/demo.js. It has no API server. The entire fictional fixture is downloadable. Historical filtering here demonstrates the algorithm and is not a confidentiality control. Use the local edition to import, write notes, configure an analyst, produce a new PDF or score other eligible opportunities. Changes to scenarios, theme and filters stay in the browser. The sample reports have fixed cutoffs. Hash deep-links restore destination, dataset, deal, and cutoff across reloads and browser history navigation.
 
 ### Optional containers
 

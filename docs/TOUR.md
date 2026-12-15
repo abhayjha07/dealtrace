@@ -4,9 +4,9 @@
 
 These recordings use the local application against an isolated PostgreSQL copy with fictional records. The public edition is read-only.
 
-## Revenue overview
+## Overview and pipeline
 
-Hover over opening cohorts, filter a stage and follow the count into the underlying records.
+Start from opening-vs-realized revenue cohorts with immature recent cohorts marked, toggle open/all/closed stage distributions by count or INR value, and drill into underlying records while preserving filters.
 
 ![Overview and stage filter](media/overview.gif)
 

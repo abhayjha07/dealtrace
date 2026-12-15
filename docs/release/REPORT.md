@@ -70,3 +70,16 @@ Local Uvicorn, private PostgreSQL and HTTPX over loopback. One warm-up then 30 t
 The new peer page was 4,757 bytes, down 96%. Aggregation still dominates latency. Stable paging bounds the DOM without virtualization. Existing batch and deal history indexes remain. The review lookup adds an opportunity/time/ID index. No cross-cutoff cache was added. The model loader retains two checksum-keyed entries. Small timing changes may be local noise. The initial JavaScript entry changed from 894.5 kB (294.51 gzip) to 279.23 kB (88.61 gzip). Charts load separately at 623.11 kB (209.29 gzip) and are needed on Overview. Total chart-page code did not shrink.
 
 Chromium with Vite, fresh 1440 × 970 page, first visible KPIs 477.5 ms before and 372.3 ms after, first canvas 651.3 ms after. Single observations include startup and exclude final paint. Across 35 D101 / generated Overview round trips, discard five warmups. Investigation to visible comparison took 59.6 / 63.1 ms and return including dataset selection to KPIs and canvas took 207.0 / 220.1 ms. Forced-GC JS heap after cycles 5, 15, 25 and 35 was 13.85, 14.76, 14.93 and 15.00 MB. This is a short retention check. It cannot establish absence of leaks or predict RSS.
+
+## Second-generation redesign (v2)
+
+The v2 interface overhaul redesigned navigation (`Workspace / Intelligence / Research`), consolidated the Overview filter bar above-fold at 1440 × 900 and 1280 × 800, replaced `Stage Mix` and distorted Model Lab calibration/confusion charts with selectable open/all/closed stage bars, linear-scale calibration curves, and a 2×2 confusion grid, rebuilt Deal Autopsy around a dual-clock zoomable timeline and slide-over drawers, and added Indian currency sign handling, sticky/resizable data grids, and isolated ECharts key reconciliation so chart-to-table toggles never raise React `removeChild` errors.
+
+| Metric | Baseline (`c3145d9`) | Redesign (v2) |
+| --- | --- | --- |
+| Initial JS entry (`dist`) | 279.40 kB (88.78 kB gzip) | 103.06 kB (27.17 kB gzip) |
+| Static demo entry (`dist-demo`) | 279.57 kB | 100.98 kB (26.51 kB gzip) |
+| Backend / Frontend unit suites | 42 / 16 passing | 43 / 19 passing |
+| `historical` API median / p95 (`load_check.py`) | 68.41 / 70.22 ms | 49.87 / 51.12 ms |
+| `search` API median / p95 (`load_check.py`) | 5.35 / 6.52 ms | 4.32 / 4.82 ms |
+| Cross-browser desktop & 10-width (`320–1920px`) | Chromium focus | Chromium, Firefox & WebKit passing |

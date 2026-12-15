@@ -14,7 +14,7 @@ The demo runs entirely in your browser with **10,004 fictional opportunities and
 
 ## Deal Autopsy
 
-Lotus Logistics was considering a ₹12 lakh purchase. The buyer raised payment terms on January 9. Someone entered that conversation on January 14. A January 10 review must exclude it.
+Lotus Logistics was considering a ₹12 lakh purchase. The buyer raised payment terms on January 9. Someone entered that conversation on January 14. A January 10 review must exclude it. The workspace pairs a compact deal selector, dual-clock interactive timeline (distinguishing occurrence and recording dates), playback/zoom controls, chronological evidence feed, inspector panel, and comparison/analyst drawers.
 
 | Cutoff in January 2026, UTC | Visible evidence | What the reviewer sees |
 |---|---|---|
@@ -204,7 +204,7 @@ python tests/publication.py
 (cd web && npm run lint && npm test && npm run build && npm run demo)
 ```
 
-The clean installation runs 40 Python tests and skips two requiring offline artifacts. The prepared workspace runs 42. There are 16 frontend tests. [CI](.github/workflows/checks.yml) also exercises a disposable PostgreSQL instance and the static build in Chromium.
+The prepared workspace runs 43 backend tests and 19 frontend tests. [CI](.github/workflows/checks.yml) exercises a disposable PostgreSQL instance, production and static demo builds, Ruff, Oxlint, Prettier, and Playwright checks in Chromium.
 
 ## License and attribution
 

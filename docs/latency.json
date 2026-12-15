@@ -1,37 +1,37 @@
 {
   "search": {
-    "first": 6.76,
-    "median": 5.055,
-    "max_warm": 5.64
+    "first": 6.71,
+    "median": 4.720000000000001,
+    "max_warm": 5.08
   },
   "rewind": {
-    "first": 2.4,
-    "median": 0.835,
-    "max_warm": 1.45
+    "first": 1.27,
+    "median": 0.995,
+    "max_warm": 1.33
   },
   "prediction": {
-    "first": 5.31,
-    "median": 4.55,
-    "max_warm": 5.89
+    "first": 4.37,
+    "median": 3.63,
+    "max_warm": 4.25
   },
   "analytics": {
-    "first": 193.62,
-    "median": 136.39,
-    "max_warm": 147.6
+    "first": 146.72,
+    "median": 143.86,
+    "max_warm": 147.16
   },
   "historical list": {
-    "first": 68.49,
-    "median": 69.56,
-    "max_warm": 81.59
+    "first": 51.98,
+    "median": 51.239999999999995,
+    "max_warm": 53.2
   },
   "comparison": {
-    "first": 55.55,
-    "median": 55.4,
-    "max_warm": 60.35
+    "first": 68.39,
+    "median": 55.260000000000005,
+    "max_warm": 56.28
   },
   "filtered records": {
-    "first": 55.83,
-    "median": 52.81,
-    "max_warm": 60.12
+    "first": 53.22,
+    "median": 52.66,
+    "max_warm": 53.7
   }
 }
