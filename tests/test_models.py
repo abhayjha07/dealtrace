@@ -51,3 +51,42 @@ def test_splits_and_artifacts():
         assert set(report["features"]).isdisjoint(
             {"close_value", "close_date", "Status", "outcome", "target"}
         )
+
+
+@pytest.mark.skipif(
+    not Path("local/India.json").exists(), reason="offline artifacts required"
+)
+def test_day14_prediction_and_fingerprint(monkeypatch, tmp_path):
+    import sqlalchemy as sa
+
+    from app import inference
+    from app.db import engine
+    from app.history import INDIA
+
+    with engine.connect() as conn:
+        if not conn.scalar(
+            sa.text("select 1 from import_batches where id=:batch"), {"batch": INDIA}
+        ):
+            pytest.skip("India required")
+        start = datetime(2026, 4, 6, 12, tzinfo=UTC)
+        before = inference.forecast(conn, "IN00003", start - timedelta(seconds=1))
+        assert "unavailable" in before
+        result = inference.forecast(conn, "IN00003", start)
+        assert result == inference.forecast(
+            conn, "IN00003", datetime(2026, 12, 1, tzinfo=UTC)
+        )
+        assert result["baseline"] + sum(
+            f["delta"] for f in result["factors"]
+        ) == pytest.approx(result["probability"])
+
+        def logit(p):
+            return np.log(p / (1 - p))
+
+        assert logit(result["baseline"]) + sum(
+            f["log_odds"] for f in result["factors"]
+        ) == pytest.approx(logit(result["probability"]))
+        monkeypatch.setattr(inference, "ROOT", tmp_path)
+        (tmp_path / "India.json").write_text('{"data":"wrong"}')
+        assert (
+            "fingerprints" in inference.forecast(conn, "IN00003", start)["unavailable"]
+        )

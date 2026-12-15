@@ -64,7 +64,7 @@ def population(f):
         where.append("missing")
     sql = f"""
     with observations as (
-    select opportunity_id id,min(occurred_at) opened,max(occurred_at) touched,
+    select opportunity_id id,min(occurred_at) opened,max(occurred_at) touched,(array_agg(id order by occurred_at,recorded_at,id))[1] first_id,
         max(occurred_at) filter(where stage is not null) changed,
         max(occurred_at) filter(where kind in ('won','lost')) closed,
         max(kind) filter(where kind in ('won','lost')) outcome,
@@ -83,7 +83,7 @@ def population(f):
     extract(epoch from (closed-opened))/86400 cycle,
     amount is null or stage is null or name is null or (p.id is not null and (p.authority is null or p.budget is null or p.competition is null)) missing
     from observations o left join opening_profiles p on p.id=o.id
-    and exists(select 1 from deal_events e where e.id=p.source_event and e.occurred_at<=:cutoff and e.recorded_at<=:cutoff)),
+    and p.source_event=o.first_id),
     population as materialized (select * from base where {" and ".join(where)})
     """
     return sql, params
@@ -96,17 +96,17 @@ def statement(f, records=False):
     else:
         labels = " ".join(f"when grouping({k})=0 then '{k}'" for k in GROUPS)
         keys = ",".join(GROUPS)
-        sql += f"""select case {labels} else 'total' end dimension,
-        coalesce({keys},'Unknown') label,count(*) n,
+        sql += f"""select case when grouping(stage,age)=0 then 'aging' {labels} else 'total' end dimension,
+        case when grouping(stage,age)=0 then concat(coalesce(stage,'Unknown'),' · ',coalesce(age,'Unknown')) else coalesce({keys},'Unknown') end label,count(*) n,
         count(*) filter(where outcome='won') wins,count(closed) known,
         count(*) filter(where outcome is null and idle>=14) stalled,
         count(*) filter(where missing) missing,
-        max(touched) latest,sum(amount) pipeline,sum(amount) filter(where outcome is null) active,
-        sum(amount) filter(where outcome='won') revenue,
+        max(touched) latest,sum(amount) pipeline,case when count(*) filter(where outcome is null)=0 then 0 else sum(amount) filter(where outcome is null) end active,
+        case when count(*) filter(where outcome='won')=0 then 0 else sum(amount) filter(where outcome='won') end revenue,
         max(amount) filter(where outcome='won') biggest,
         avg(amount) average,percentile_cont(.5) within group(order by amount) median,
         avg(cycle) cycle,percentile_cont(.5) within group(order by cycle) median_cycle
-        from population group by grouping sets((),{keys}) order by dimension,label"""
+        from population group by grouping sets((),{keys},(stage,age)) order by dimension,label"""
     return sql, params
 
 

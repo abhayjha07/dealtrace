@@ -537,3 +537,40 @@ main small {
     transition: none;
   }
 }
+.deal small,
+.badge {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+.deal small {
+  font-size: 10px;
+  padding: 2px 5px;
+}
+.deal .row:first-child {
+  align-items: flex-start;
+}
+@media (max-width: 800px) {
+  .shell nav button span {
+    display: block;
+  }
+  .shell nav {
+    scrollbar-width: thin;
+  }
+  .heading form {
+    max-width: 100%;
+  }
+  .heading form input {
+    flex: 1;
+  }
+  .heading .tools {
+    flex-wrap: wrap;
+  }
+}
+@media (max-width: 800px) {
+  .shell nav > * {
+    flex: 0 0 auto;
+  }
+  .shell nav button span {
+    min-width: max-content;
+  }
+}

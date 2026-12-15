@@ -1,3 +1,4 @@
+import { csvCell } from "./numbers.ts";
 import { useEffect, useRef, useState } from "react";
 import * as ec from "echarts/core";
 import {
@@ -118,11 +119,16 @@ export function Plot({
           },
         ],
       });
-    } else if (kind === "heatmap") {
-      const years = [...new Set(labels.map((v) => v.slice(0, 4)))];
+    } else if (kind === "heatmap" || kind === "aging") {
+      const aging = kind === "aging",
+        ages = [...new Set(labels.map((v) => v.split(" · ").at(-1)!))].sort(),
+        stage = (v: string) => v.split(" · ").slice(0, -1).join(" · ");
+      const years = [
+        ...new Set(labels.map((v) => (aging ? stage(v) : v.slice(0, 4)))),
+      ];
       const cells = labels.map((v, i) => [
-        Number(v.slice(-2)) - 1,
-        years.indexOf(v.slice(0, 4)),
+        aging ? ages.indexOf(v.split(" · ").at(-1)!) : Number(v.slice(-2)) - 1,
+        years.indexOf(aging ? stage(v) : v.slice(0, 4)),
         data[i],
       ]);
       c.setOption({
@@ -134,7 +140,9 @@ export function Plot({
         },
         xAxis: {
           type: "category",
-          data: Array.from({ length: 12 }, (_, i) => String(i + 1)),
+          data: aging
+            ? ages
+            : Array.from({ length: 12 }, (_, i) => String(i + 1)),
         },
         yAxis: {
           type: "category",
@@ -222,20 +230,7 @@ export function Plot({
   function csv() {
     download(
       title + ".csv",
-      [headings, ...rows]
-        .map((row) =>
-          row
-            .map(
-              (v) =>
-                '"' +
-                String(v)
-                  .replace(/^[=+@-]/, "'$&")
-                  .replaceAll('"', '""') +
-                '"',
-            )
-            .join(","),
-        )
-        .join("\n"),
+      [headings, ...rows].map((row) => row.map(csvCell).join(",")).join("\n"),
     );
   }
   return (
@@ -283,7 +278,7 @@ export function Plot({
       {!labels.length ? (
         <p>No matching evidence</p>
       ) : table ? (
-        <div className="scroll">
+        <div key="table" className="scroll">
           <table>
             <thead>
               <tr>
@@ -310,7 +305,7 @@ export function Plot({
           </table>
         </div>
       ) : (
-        <div className="chart" ref={root} />
+        <div key="canvas" className="chart" ref={root} />
       )}
     </div>
   );

@@ -1,3 +1,4 @@
+import { growth } from "./numbers.ts";
 import { useEffect, useState } from "react";
 import { api, money, stamp } from "./api";
 import { Plot, compact } from "./Charts";
@@ -374,12 +375,16 @@ export function Business({
                     {[
                       [
                         "Open pipeline",
-                        "₹" + compact(Number(t.active)),
+                        t.active === null
+                          ? "Unavailable"
+                          : "₹" + compact(Number(t.active)),
                         t.n - t.known + " without closure",
                       ],
                       [
                         "Closed revenue",
-                        "₹" + compact(Number(t.revenue)),
+                        t.revenue === null
+                          ? "Unavailable"
+                          : "₹" + compact(Number(t.revenue)),
                         t.wins + " recorded wins",
                       ],
                       [
@@ -389,7 +394,9 @@ export function Business({
                       ],
                       [
                         "Median cycle",
-                        t.median_cycle ? Math.round(t.median_cycle) + "d" : "—",
+                        t.median_cycle !== null
+                          ? Math.round(t.median_cycle) + "d"
+                          : "—",
                         t.n + " opportunities",
                       ],
                     ].map(([k, v, n]) => (
@@ -469,14 +476,30 @@ export function Business({
                           ["Median deal", t.median],
                         ].map(([k, v]) => (
                           <small key={k}>
-                            {k} ₹{compact(Number(v))}
+                            {k}{" "}
+                            {v === null
+                              ? "Unavailable"
+                              : "₹" + compact(Number(v))}
                           </small>
                         ))}
                         <small>
                           Largest win share {pct(t.biggest, t.revenue)}
                         </small>
-                        <small>Mean cycle {Number(t.cycle).toFixed(1)}d</small>
+                        <small>
+                          Mean cycle{" "}
+                          {t.cycle === null
+                            ? "—"
+                            : Number(t.cycle).toFixed(1) + "d"}
+                        </small>
                         <small>Complete {pct(t.n - t.missing, t.n)}</small>
+                        <small title="Open value × observed win rate / mean closed cycle">
+                          Velocity{" "}
+                          {t.known && Number(t.cycle) > 0 && t.active !== null
+                            ? "₹" +
+                              compact((t.active * t.wins) / t.known / t.cycle) +
+                              "/day"
+                            : "—"}
+                        </small>
                       </div>
                       <div className="plots">
                         <Movement key={body} body={body} />
@@ -512,7 +535,37 @@ export function Business({
                           "revenue",
                           "line",
                         )}
-                        {chart("age", "Stage age · records", "n")}
+                        <Plot
+                          title="Stage age · unresolved deals"
+                          kind="aging"
+                          labels={data.aging
+                            .filter((r) => !r.label.endsWith(" · Closed"))
+                            .map((r) => r.label)}
+                          series={{
+                            Count: data.aging
+                              .filter((r) => !r.label.endsWith(" · Closed"))
+                              .map((r) => r.n),
+                          }}
+                          pick={(v) => {
+                            const parts = v.split(" · ");
+                            const age = parts.pop()!;
+                            update({
+                              ...scope,
+                              page: 1,
+                              age,
+                              stage: parts.join(" · "),
+                            });
+                            go("Opportunities");
+                          }}
+                        />
+                        <Plot
+                          title="Quarterly cohort growth · %"
+                          labels={growth(data.quarter).map((r) => r.label)}
+                          series={{
+                            Change: growth(data.quarter).map((r) => r.change),
+                          }}
+                          pick={(v) => filter("quarter", v)}
+                        />
                         {chart("reason", "Recorded loss detail", "n")}
                         {chart(
                           "month",
