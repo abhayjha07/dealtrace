@@ -28,17 +28,19 @@ export default function Actions({
   batch,
   at,
   historical,
+  refresh,
   inspect,
 }: {
   batch: string;
   at: string;
   historical: boolean;
+  refresh: (t: string) => void;
   inspect: (s: string) => void;
 }) {
   const [filter, set] = useState(initial),
     [page, go] = useState(1),
     [selected, select] = useState<Item>(),
-    [version, reload] = useState(at),
+    version = at,
     [attempt, retry] = useState(0),
     [error, fail] = useState("");
   const [results, receive] = useState<{ key: string; rows: Item[] }>();
@@ -201,7 +203,7 @@ export default function Actions({
           done={() => {
             select(undefined);
             go(1);
-            reload(new Date().toISOString());
+            refresh(new Date().toISOString());
           }}
         />
       )}

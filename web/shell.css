@@ -929,3 +929,19 @@ input:focus-visible {
     transform: translateX(-50%) scale(1.4);
   }
 }
+header .crumb {
+  font-size: 12px;
+  color: var(--muted);
+  padding-right: 0;
+}
+@media (max-width: 960px) {
+  header .crumb {
+    display: none;
+  }
+}
+.task span,
+.finding,
+.drawer p,
+.drawer h2 {
+  overflow-wrap: anywhere;
+}

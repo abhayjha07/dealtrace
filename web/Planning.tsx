@@ -46,12 +46,14 @@ const names: Record<string, string> = {
 export default function Planning({
   batch,
   at,
+  historical,
   scenario,
   inspect,
 }: {
   batch: string;
   at: string;
   scenario: boolean;
+  historical: boolean;
   inspect: (id: string) => void;
 }) {
   const { data, status } = useData<Ledger>(
@@ -62,7 +64,13 @@ export default function Planning({
   if (data.unavailable) return <div className="tile">{data.unavailable}</div>;
   const f = data.forecast;
   if (scenario)
-    return <Scenarios f={f} storage={"scenarios-" + batch + "-" + f.month} />;
+    return (
+      <Scenarios
+        historical={historical}
+        f={f}
+        storage={"scenarios-" + batch + "-" + f.month}
+      />
+    );
   const rows = data.history.filter((r) => r.expected !== undefined);
   const chosen = rows.find((r) => r.month === selected) ?? rows.at(-1);
   const quarters: Record<string, number> = {};
@@ -123,7 +131,7 @@ export default function Planning({
         ].map(([k, v, n]) => (
           <div key={k}>
             <span>{k}</span>
-            <strong>{v}</strong>
+            <strong key={v}>{v}</strong>
             <span>{n}</span>
           </div>
         ))}
@@ -227,9 +235,17 @@ export default function Planning({
     </>
   );
 }
-function Scenarios({ f, storage }: { f: Month; storage: string }) {
+function Scenarios({
+  f,
+  storage,
+  historical,
+}: {
+  f: Month;
+  storage: string;
+  historical: boolean;
+}) {
   const [inputs, set] = useState(initial),
-    [saved, list] = useState(() => read<Inputs>(storage));
+    [saved, list] = useState(() => (historical ? [] : read<Inputs>(storage)));
   const r = simulate(f.expected, inputs);
   const values = [
     { name: "Baseline", value: initial },
@@ -241,7 +257,14 @@ function Scenarios({ f, storage }: { f: Month; storage: string }) {
       <div className="row wrap">
         <div className="kicker">Hypothetical · India · {f.month}</div>
         <div className="tools">
-          <Saved storage={storage} apply={set} value={inputs} onChange={list} />
+          {!historical && (
+            <Saved
+              storage={storage}
+              apply={set}
+              value={inputs}
+              onChange={list}
+            />
+          )}
           <button onClick={() => set(initial)}>Reset</button>
           <button
             onClick={() =>
@@ -271,7 +294,7 @@ function Scenarios({ f, storage }: { f: Month; storage: string }) {
         ].map(([k, v]) => (
           <div key={k}>
             <span>{k}</span>
-            <strong>{v}</strong>
+            <strong key={v}>{v}</strong>
           </div>
         ))}
       </div>
@@ -298,7 +321,10 @@ function Scenarios({ f, storage }: { f: Month; storage: string }) {
                 onChange={(e) =>
                   set({
                     ...inputs,
-                    [k]: Math.min(max, Math.max(min, +e.target.value)),
+                    [k]: Math.min(
+                      max,
+                      Math.max(min, Math.round(+e.target.value)),
+                    ),
                   })
                 }
               />

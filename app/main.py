@@ -386,3 +386,19 @@ def opportunities_csv(filters: Filters):
                 "Content-Disposition": 'attachment; filename="DealTrace-records.csv"'
             },
         )
+
+
+@app.get("/models.pdf", response_class=Response)
+def evaluation_pdf():
+    from .dossier import evaluation
+
+    saved = models()
+    if not saved:
+        raise HTTPException(404, "No saved evaluations.")
+    return Response(
+        evaluation(saved),
+        media_type="application/pdf",
+        headers={
+            "Content-Disposition": 'attachment; filename="DealTrace-evaluation.pdf"'
+        },
+    )

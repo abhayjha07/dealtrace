@@ -63,6 +63,9 @@ export function Lab() {
         >
           Download evaluation
         </button>
+        <a className="pdf" href="/api/models.pdf" download>
+          All evaluations · PDF
+        </a>
       </div>
       <div className="tile">
         <div className="kicker">

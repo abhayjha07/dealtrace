@@ -50,6 +50,22 @@ def walkthrough(browser_name):
     print(browser_name, "chart", round((perf_counter() - t) * 1000))
     snap("overview")
     click("Skip guide")
+    if browser_name == "chromium":
+        page.get_by_label("Analytics cutoff").fill("2025-03-01T00:00")
+        click("Apply UTC")
+        page.get_by_text("Return to latest", exact=True).first.wait_for()
+        page.route(
+            "**/api/actions", lambda r: r.fulfill(status=503, body="{}"), times=1
+        )
+        nav("Action Center")
+        with page.expect_request("**/api/actions") as retry:
+            page.get_by_text("Retry", exact=False).first.click()
+        assert retry.value.post_data_json["as_of"].startswith("2025-03-01")
+        page.locator(".task").first.click()
+        expect(page.locator("dialog[open]")).to_contain_text("Review history")
+        expect(page.get_by_label("Personal note")).to_have_count(0)
+        click("Close")
+        click("Return to latest")
     nav("Action Center")
     page.locator(".task").first.wait_for()
     snap("actions")
@@ -61,6 +77,10 @@ def walkthrough(browser_name):
     nav("Forecast")
     page.locator(".heroBand").wait_for()
     page.locator("canvas").first.wait_for()
+    if browser_name == "chromium":
+        with page.expect_download() as pdf:
+            click("Forecast PDF")
+        assert pdf.value.path().read_bytes().startswith(b"%PDF")
     snap("forecast")
     sweep("forecast")
     page.get_by_label("Replay month").select_option("2025-05")
@@ -77,6 +97,12 @@ def walkthrough(browser_name):
     expect(page.get_by_label("Additional discount", exact=True)).to_have_value("0")
     snap("scenarios")
     sweep("scenarios")
+    if browser_name == "chromium":
+        with page.expect_download() as exported:
+            click("Export")
+        assert "Expansion" in exported.value.path().read_text()
+        click("Reset")
+        expect(page.get_by_label("Conversion uplift", exact=True)).to_have_value("0")
     nav("AI Analyst")
     click("Inactive for 21 days")
     page.locator(".finding").first.wait_for()
@@ -102,7 +128,29 @@ def walkthrough(browser_name):
     page.reload()
     page.locator(".kpis").wait_for()
     assert page.locator("html").get_attribute("data-theme") == "dark"
+    page.locator("canvas").first.wait_for()
     snap("dark")
+    if browser_name == "chromium":
+        nav("Opportunities")
+        page.get_by_label("Search records").fill("IN00003")
+        expect(page.locator("tbody tr")).to_have_count(1)
+        with page.expect_download() as records:
+            click("Export filtered CSV")
+        csv = records.value.path().read_text()
+        assert "IN00003" in csv and len(csv.splitlines()) == 2
+        snap("records")
+        page.locator("tbody button").first.click()
+        page.locator(".factor").first.wait_for()
+        expect(page.locator(".member")).to_have_count(25)
+        before = page.locator(".member b").first.text_content()
+        click("Next peers")
+        expect(page.locator(".member b").first).not_to_have_text(before)
+        snap("peers")
+        nav("Model Lab")
+        with page.expect_download() as report:
+            click("All evaluations · PDF")
+        assert report.value.path().read_bytes().startswith(b"%PDF")
+        snap("lab")
     assert not errors, errors
     print(browser_name, "workflow passed", flush=True)
     browser.close()

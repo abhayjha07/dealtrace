@@ -59,12 +59,12 @@ def forecast(conn, key, cutoff):
     if not result:
         return {"unavailable": "No open day-14 observation."}
     values, refs, at = result
-    report = json.loads((ROOT / "India.json").read_text())
-    if report["data"] != INDIA:
-        return {"unavailable": "Model and dataset fingerprints differ."}
     try:
+        report = json.loads((ROOT / "India.json").read_text())
+        if report["data"] != INDIA:
+            return {"unavailable": "Model and dataset fingerprints differ."}
         model, coef, base = load(report["version"], report["sha"])
-    except (ValueError, OSError):
+    except (ValueError, OSError, TypeError, KeyError):
         return {"unavailable": "Model artifact missing or checksum failed."}
     # Exact telescoping changes from modal training values in schema order.
     path = [base]

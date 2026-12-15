@@ -398,6 +398,7 @@ def test_review_log_cutoff_and_queue(client):
 
 def test_dossier_visibility_and_long_literal_text(client):
     from io import BytesIO
+
     from pypdf import PdfReader
 
     ev = EV.replace(

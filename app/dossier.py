@@ -329,3 +329,72 @@ def outlook(ledger, cutoff):
     ]
     doc.build(story, onFirstPage=frame, onLaterPages=frame)
     return buf.getvalue()
+
+
+def evaluation(reports):
+    from reportlab.platypus import PageBreak
+
+    buf, doc, frame = document("Model evaluation", "MODEL LAB     /     VALIDATION")
+    story = []
+    for d in reports:
+        if story:
+            story.append(PageBreak())
+        m = d["metrics"]["Selected"]
+        interval = d.get("auc_interval")
+        cells = [["Candidate", "ROC-AUC", "AP", "Bal. acc.", "F1", "Brier", "Log loss"]]
+        for k, r in d["metrics"].items():
+            cells.append(
+                [
+                    k,
+                    *[
+                        f"{r[field]:.3f}"
+                        for field in ("auc", "ap", "balanced", "f1", "brier", "loss")
+                    ],
+                ]
+            )
+        story.extend(
+            [
+                text(f"{d['name']}   /   {d['version']}", 11, TEAL, True),
+                text(f"{d['model']}   ·   AUC {m['auc']:.3f}", 20, INK, True),
+                text(
+                    f"{d['eligible']:,} eligible of {d['rows']:,} source rows. Saved {d['trained']}",
+                    9,
+                    SOFT,
+                ),
+                Spacer(1, 10),
+                text(d["method"]),
+                Spacer(1, 12),
+                grid(cells, [113, 72, 49, 71, 51, 60, 70]),
+                Spacer(1, 14),
+                text("Selected performance", 13, INK, True),
+                text(
+                    f"Precision {m['precision']:.3f}   /   Recall {m['recall']:.3f}   /   Calibration error {m['ece']:.3f}"
+                ),
+                text(
+                    f"Confusion matrix {m['matrix']}   ·   Actual rows and predicted columns, loss first."
+                ),
+                text(
+                    f"Bootstrap AUC range {interval[0]:.3f} to {interval[1]:.3f}"
+                    if interval
+                    else "Bootstrap range unavailable."
+                ),
+                Spacer(1, 14),
+                text("Use and limits", 13, INK, True),
+                text(
+                    {
+                        "India": "Fictional simulation. Weak ranking. Excludes unresolved labels. Do not use for customer decisions.",
+                        "Salvirt": "Repeated grouped evaluation counts each example three times. No time replay or independent holdout.",
+                        "Maven": "Fictional benchmark. The selected prior gives identical scores to every record.",
+                    }[d["name"]]
+                ),
+                text(
+                    "Average precision (AP) and balanced accuracy describe different properties. Compare candidates within one dataset only. Full metrics and fold details are in the Model Lab JSON.",
+                    9,
+                    SOFT,
+                ),
+                Spacer(1, 12),
+                text("Artifact SHA-256   " + d["sha"], 8, SOFT),
+            ]
+        )
+    doc.build(story, onFirstPage=frame, onLaterPages=frame)
+    return buf.getvalue()

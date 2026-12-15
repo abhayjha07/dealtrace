@@ -480,6 +480,14 @@ function App() {
   const { data, status } = useData<Sources>("/sources");
   return data ? <Shell initial={data} /> : status;
 }
+function preferences(batch: string): Scope {
+  try {
+    const v = JSON.parse(localStorage.getItem("filters-" + batch) || "{}");
+    return v && typeof v === "object" && !Array.isArray(v) ? v : {};
+  } catch {
+    return {};
+  }
+}
 function Shell({ initial }: { initial: Sources }) {
   const [sources, replace] = useState(initial);
   const generated = initial.history.some((b) => b.id === INDIA);
@@ -494,9 +502,7 @@ function Shell({ initial }: { initial: Sources }) {
   const [dark, theme] = useState(localStorage.theme === "dark"),
     [mini, collapse] = useState(localStorage.sidebar === "mini"),
     [query, search] = useState("");
-  const [scope, setScope] = useState<Scope>(() =>
-    JSON.parse(localStorage.getItem("filters-" + batch) || "{}"),
-  );
+  const [scope, setScope] = useState<Scope>(() => preferences(batch));
   const [tour, guide] = useState(generated && !localStorage.tour);
   function dismiss() {
     localStorage.tour = "seen";
@@ -538,7 +544,7 @@ function Shell({ initial }: { initial: Sources }) {
     setBatch(b);
     choose("");
     change("");
-    setScope(JSON.parse(localStorage.getItem("filters-" + b) || "{}"));
+    setScope(preferences(b));
   }
   function go(p: string) {
     if (
@@ -631,6 +637,13 @@ function Shell({ initial }: { initial: Sources }) {
           >
             <PanelLeft />
           </button>
+          {page !== "Overview" &&
+            generated &&
+            !(cut && page === "Deal Autopsy") && (
+              <button className="crumb" onClick={() => go("Overview")}>
+                Overview　/
+              </button>
+            )}
           <b>{page}</b>
           <button className="command" onClick={command}>
             <Search /> <span>Search　⌘ K</span>
@@ -762,6 +775,7 @@ function Shell({ initial }: { initial: Sources }) {
             {page === "Action Center" ? (
               <Actions
                 key={source + cut}
+                refresh={refresh}
                 batch={source}
                 at={cut || now}
                 historical={!!cut}
@@ -769,6 +783,7 @@ function Shell({ initial }: { initial: Sources }) {
               />
             ) : page === "Forecast" || page === "Scenarios" ? (
               <Planning
+                historical={!!cut}
                 key={page + source + cut}
                 scenario={page === "Scenarios"}
                 at={cut || now}

@@ -1,0 +1,16 @@
+{
+  "first_kpi_ms": 372.3,
+  "first_canvas_ms": 651.3,
+  "heap_after_5": 13854440,
+  "heap_after_15": 14760112,
+  "heap_after_25": 14925160,
+  "heap_after_35": 15003968,
+  "overview_ms": {
+    "median": 207.0,
+    "p95": 220.1
+  },
+  "investigation_ms": {
+    "median": 59.6,
+    "p95": 63.1
+  }
+}

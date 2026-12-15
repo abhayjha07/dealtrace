@@ -44,3 +44,5 @@ Review milestone · migration 624fe9b15155 creates an append-only review log. Ac
 Workspace checkpoint · Forecast, Scenarios, Action Center and AI Provider are lazy routes. Named views use this browser. No live model was configured.
 
 Resume milestone · e22f22c preserves the interrupted state. All 42 Python tests, three engine walkthroughs and the original Chromium workspace checks passed after keyboard, retry and zero-size chart fixes. Added forecast PDF, filtered CSV and two-snapshot pipeline differences.
+
+Verification milestone · Live SQL restore to an isolated cluster matched all five counts. Disposable browser notes persisted across reload and vanished on rewind. All nine model checksums matched. Added evaluation PDF, tested keyboard and historical retry, measured 35 cycles and expanded to 16 frontend tests.
