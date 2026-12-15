@@ -582,3 +582,19 @@ def test_v2_filters_actions_and_questions(client, monkeypatch):
         },
     ).json()
     assert top["tool"] == "top_deals" and len(top["rows"]) == 4
+
+
+def test_wrong_dataset_does_not_return_timeline(client):
+    assert upload(client).status_code == 200
+    response = client.get(
+        "/opportunities/D101/timeline?as_of=2026-02-01T00:00:00Z&batch=wrong"
+    )
+    assert response.status_code == 404
+    assert "Lotus" not in response.text
+
+
+def test_report_currency():
+    from app.dossier import money
+
+    assert money(136156729.78) == "INR 13,61,56,729.78"
+    assert money(None) == "Unavailable"

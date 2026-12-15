@@ -224,31 +224,16 @@ export default function DealAutopsy({
   const [selectedEv, setSelectedEv] = useState("");
   const [previewMs, setPreviewMs] = useState<number | null>(null);
 
-  const {
-    data: freshData,
-    error: timelineError,
-    status,
-  } = useData<Timeline>(
+  const { data, status } = useData<Timeline>(
     id
-      ? "/opportunities/" + id + "/timeline?as_of=" + encodeURIComponent(at)
+      ? "/opportunities/" +
+          encodeURIComponent(id) +
+          "/timeline?as_of=" +
+          encodeURIComponent(at) +
+          "&batch=" +
+          encodeURIComponent(batch)
       : "",
   );
-  const [cachedTimeline, setCachedTimeline] = useState<{
-    key: string;
-    timeline: Timeline;
-  } | null>(null);
-  useEffect(() => {
-    if (freshData && id) {
-      setCachedTimeline({ key: batch + "::" + id, timeline: freshData });
-    }
-  }, [freshData, batch, id]);
-  const data =
-    freshData ??
-    (!timelineError && cachedTimeline?.key === batch + "::" + id
-      ? cachedTimeline.timeline
-      : undefined);
-  const updatingSnapshot = Boolean(!freshData && data && !timelineError);
-
   // Auto-select first visible deal even if picker is collapsed on mobile
   const { data: firstList } = useData<Listing>(
     !id && pickerCollapsed
@@ -351,11 +336,6 @@ export default function DealAutopsy({
                       ? `Historical cutoff · ${stamp(at)}`
                       : `Retrospective · ${stamp(at)}`}
                   </span>
-                  {updatingSnapshot && (
-                    <span className="pill" role="status">
-                      Updating snapshot…
-                    </span>
-                  )}
                 </div>
 
                 {data && (

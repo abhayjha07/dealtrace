@@ -114,8 +114,19 @@ export function Plot({
   const themeVer = useThemeVersion();
 
   const keys = Object.keys(series);
-  const rows = labels.map((l, i) => [l, ...keys.map((k) => series[k][i])]);
-  const headings = ["Group", ...keys];
+  const interval = bandLow && bandHigh;
+  const rows = labels.map((l, i) => [
+    l,
+    ...keys.map((k) => series[k][i]),
+    ...(interval
+      ? [bandLow[i] ?? "Unavailable", bandHigh[i] ?? "Unavailable"]
+      : []),
+  ]);
+  const headings = [
+    "Group",
+    ...keys,
+    ...(interval ? ["Lower (10%)", "Upper (90%)"] : []),
+  ];
 
   useEffect(() => {
     if (
@@ -161,12 +172,14 @@ export function Plot({
         fontSize: 11.5,
       },
       tooltip: {
+        renderMode: "richText" as const,
+        confine: true,
         trigger: "axis" as const,
         backgroundColor: surface,
         borderColor: line,
         borderWidth: 1,
         textStyle: { color: ink, fontSize: 12 },
-        confine: true,
+
         axisPointer: {
           type: "cross" as const,
           lineStyle: { color: muted, width: 1, type: "dashed" as const },
@@ -181,14 +194,6 @@ export function Plot({
     if (kind === "sankey") {
       // Distinguish source vs target side cleanly by keeping stage layer prefix or direct clean labels
       const nodesMap = new Map<string, { name: string; depth?: number }>();
-      const stageOrder = [
-        "Discovery",
-        "Qualified",
-        "Proposal",
-        "Negotiation",
-        "Closed won",
-        "Closed lost",
-      ];
       const links = labels
         .map((v, i) => {
           const [from, ...rest] = v.split(" → ");
@@ -202,8 +207,7 @@ export function Plot({
         const sName = `${l.from} (start)`;
         const tName = `${l.to} (next)`;
         if (!nodesMap.has(sName)) {
-          const d = stageOrder.indexOf(l.from);
-          nodesMap.set(sName, { name: sName, depth: d >= 0 ? 0 : 0 });
+          nodesMap.set(sName, { name: sName, depth: 0 });
         }
         if (!nodesMap.has(tName)) {
           nodesMap.set(tName, { name: tName, depth: 1 });
@@ -213,6 +217,8 @@ export function Plot({
       option = {
         ...base,
         tooltip: {
+          renderMode: "richText" as const,
+          confine: true,
           trigger: "item",
           backgroundColor: surface,
           borderColor: line,
@@ -228,7 +234,7 @@ export function Plot({
             if (p.data.source) {
               const s = p.data.source.replace(" (start)", "");
               const t = p.data.target?.replace(" (next)", "");
-              return `${s} → ${t}: <b>${p.data.value}</b> transitions`;
+              return `${s} → ${t}: ${p.data.value} transitions`;
             }
             return `${String(p.data.name || "").replace(/ \((start|next)\)$/, "")}: ${p.data.value ?? ""}`;
           },
@@ -286,6 +292,8 @@ export function Plot({
           textStyle: { color: muted },
         },
         tooltip: {
+          renderMode: "richText" as const,
+          confine: true,
           trigger: "item",
           backgroundColor: surface,
           borderColor: line,
@@ -294,7 +302,7 @@ export function Plot({
             if (p.seriesName === "Ideal calibration")
               return "Perfect calibration (y = x)";
             const [pred, obs, n] = p.value;
-            return `Predicted: ${(pred * 100).toFixed(1)}%<br/>Observed: ${(obs * 100).toFixed(1)}%<br/>Samples: ${n}`;
+            return `Predicted: ${(pred * 100).toFixed(1)}%\nObserved: ${(obs * 100).toFixed(1)}%\nSamples: ${n}`;
           },
         },
         xAxis: {
@@ -372,12 +380,14 @@ export function Plot({
         ...base,
         grid: { top: 12, left: 68, right: 16, bottom: 32 },
         tooltip: {
+          renderMode: "richText" as const,
+          confine: true,
           trigger: "item",
           backgroundColor: surface,
           borderColor: line,
           textStyle: { color: ink, fontSize: 12 },
           formatter: (p: { dataIndex: number }) =>
-            `${labels[p.dataIndex]}: <b>${formatVal(primaryData[p.dataIndex], unit)}</b>`,
+            `${labels[p.dataIndex]}: ${formatVal(primaryData[p.dataIndex], unit)}`,
         },
         xAxis: {
           type: "category",
@@ -439,6 +449,8 @@ export function Plot({
           containLabel: true,
         },
         tooltip: {
+          renderMode: "richText" as const,
+          confine: true,
           trigger: "axis",
           axisPointer: { type: "shadow" },
           backgroundColor: surface,
@@ -500,6 +512,8 @@ export function Plot({
         },
         grid: { top: 14, left: 10, right: 16, bottom: 34, containLabel: true },
         tooltip: {
+          renderMode: "richText" as const,
+          confine: true,
           trigger: "axis",
           axisPointer: { type: "shadow" },
           backgroundColor: surface,
@@ -716,8 +730,23 @@ export function Plot({
         tooltip: {
           ...base.tooltip,
           trigger: "axis",
-          valueFormatter: (v: unknown) =>
-            v == null ? "—" : formatVal(Number(v), unit),
+          formatter: (points: { dataIndex: number }[]) => {
+            const i = points[0]?.dataIndex;
+            if (i == null) return "";
+            const values = keys.map(
+              (k) => k + "  " + formatVal(series[k][i], unit),
+            );
+            if (interval)
+              values.push(
+                bandLow[i] != null && bandHigh[i] != null
+                  ? "10–90%  " +
+                      formatVal(bandLow[i]!, unit) +
+                      " – " +
+                      formatVal(bandHigh[i]!, unit)
+                  : "Range unavailable",
+              );
+            return [labels[i], ...values].join("\n");
+          },
         },
         legend: {
           show: showLegend,
@@ -763,6 +792,12 @@ export function Plot({
         yAxis: {
           ...axisStyle,
           type: "value",
+          axisPointer: {
+            label: {
+              formatter: ({ value }: { value: number }) =>
+                formatVal(Number(value), unit),
+            },
+          },
           minInterval: unit === "count" || unit === "days" ? 1 : undefined,
           ...(allZero
             ? {
@@ -965,6 +1000,8 @@ export function Plot({
       ) : (
         <div
           key="chart"
+          role="img"
+          aria-label={title + " · Use Toggle data table for values"}
           className={"chart-host " + (tall ? "tall" : "")}
           ref={root}
         />

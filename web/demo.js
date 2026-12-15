@@ -541,10 +541,10 @@ export async function query(path, options) {
   const cut = Date.parse(f.as_of || end);
   if (route === "/sources")
     return {
-      history: [
-        { id: d.india, is_demo: true, deals: 10000, events: 77313 },
-        { id: d.original, is_demo: true, deals: 4, events: 9 },
-      ],
+      history:[d.india,d.original].map(id=>{
+const group=[...deals.values()].filter(deal=>deal.batch===id)
+return {id,is_demo:true,deals:group.length,events:group.reduce((n,row)=>n+row.events.length,0)}
+}),
       quality: {},
     };
   if (route === "/models") return d.models;
@@ -577,6 +577,7 @@ export async function query(path, options) {
   const [, , id, op] = route.split("/"),
     deal = deals.get(id);
   if (op === "timeline") {
+ if(!deal||(f.batch&&deal.batch!==f.batch)) throw Error("No visible evidence in this dataset.")
     const { events, state, refs } = visible(deal, cut);
     const showProfile =
       deal.profile && events.some((e) => e.id === deal.id + "-0");

@@ -158,7 +158,7 @@ def search(
 
 
 @app.get("/opportunities/{deal_id}/timeline")
-def timeline(deal_id: str, as_of: AwareDatetime):
+def timeline(deal_id: str, as_of: AwareDatetime, batch: str = ""):
     e = events.c
     query = (
         sa.select(events)
@@ -167,8 +167,12 @@ def timeline(deal_id: str, as_of: AwareDatetime):
         )
         .order_by(e.occurred_at, e.recorded_at, e.id)
     )
+    if batch:
+        query = query.where(e.batch_id == batch)
     with engine.connect() as conn:
         rows = [dict(row) for row in conn.execute(query).mappings()]
+        if batch and not rows:
+            raise HTTPException(404, "No visible evidence in this dataset.")
         profile_row = (
             conn.execute(sa.select(profiles).where(profiles.c.id == deal_id))
             .mappings()

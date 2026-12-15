@@ -102,14 +102,21 @@ export default function Planning({
     ? rows.findIndex((r) => r.month === chosen.month)
     : -1;
 
-  const quarters: Record<string, { actual: number; expected: number }> = {};
-  data.history.forEach((r) => {
+  const totals = new Map<
+    string,
+    { actual: number; expected: number; months: number }
+  >();
+  for (const r of rows) {
     const k = quarter(r.month);
-    if (!quarters[k]) quarters[k] = { actual: 0, expected: 0 };
-    quarters[k].actual += r.actual;
-    quarters[k].expected += r.expected ?? 0;
-  });
-
+    const q = totals.get(k) ?? { actual: 0, expected: 0, months: 0 };
+    q.months++;
+    q.actual += r.actual;
+    q.expected += r.expected;
+    totals.set(k, q);
+  }
+  const quarters = Object.fromEntries(
+    [...totals].filter(([, q]) => q.months === 3),
+  );
   const interval =
     f.low == null
       ? "Requires 6+ prior residuals"
@@ -260,7 +267,7 @@ export default function Planning({
         <Plot
           wide
           tall
-          title="Calendar Quarters · Recorded Wins vs Blend (Last Quarter May Be Partial)"
+          title="Complete quarters · Three recorded months and three forecasts"
           labels={Object.keys(quarters)}
           kind="bar"
           unit="currency"

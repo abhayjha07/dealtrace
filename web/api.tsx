@@ -70,6 +70,7 @@ export function useData<T>(path: string) {
   useEffect(() => {
     const controller = new AbortController();
     set(undefined);
+    if (!path) return;
     api(path, { signal: controller.signal })
       .then((data) => {
         if (!controller.signal.aborted) set({ path, data });

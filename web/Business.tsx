@@ -1,5 +1,5 @@
 import { download } from "./Investigation";
-import { growth, csvCell } from "./numbers.ts";
+import { growth, csvCell, comparable, quarterDelta } from "./numbers.ts";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { api, stamp, useData } from "./api";
 import { Plot, Sparkline } from "./Visual";
@@ -374,7 +374,12 @@ export function Business({
     history?: { month: string; actual: number; expected?: number }[];
     unavailable?: string;
   }>(
-    page === "Overview" && batch === INDIA
+    page === "Overview" &&
+      batch === INDIA &&
+      !Object.keys(scope).some(
+        (k) =>
+          !["page", "page_size", "descending", "sort"].includes(k) && scope[k],
+      )
       ? `/forecast?batch=${encodeURIComponent(batch)}&as_of=${encodeURIComponent(at)}`
       : "",
   );
@@ -437,22 +442,13 @@ export function Business({
     return firstImmature > 0 ? firstImmature : undefined;
   }, [monthlyCohorts]);
 
-  const quarterComparison = useMemo(() => {
-    const qs = (data?.quarter ?? []).filter(
-      (q) => q.label !== "Unknown" && q.n > 0 && q.known / q.n >= 0.75,
-    );
-    if (qs.length < 2) return null;
-    const prev = qs[qs.length - 2];
-    const curr = qs[qs.length - 1];
-    const revPrev = Number(prev.revenue || 0);
-    const revCurr = Number(curr.revenue || 0);
-    const revDelta = revPrev > 0 ? ((revCurr - revPrev) / revPrev) * 100 : null;
-    const wrPrev = prev.known ? (prev.wins / prev.known) * 100 : null;
-    const wrCurr = curr.known ? (curr.wins / curr.known) * 100 : null;
-    const wrDelta = wrPrev !== null && wrCurr !== null ? wrCurr - wrPrev : null;
-    return { prev: prev.label, curr: curr.label, revDelta, wrDelta };
-  }, [data?.quarter]);
-
+  const fullQuarters = comparable(
+    data?.quarter ?? [],
+    at,
+    String(scope.start || ""),
+    String(scope.end || ""),
+  );
+  const quarterComparison = quarterDelta(fullQuarters);
   const activeChipEntries = Object.entries(scope).filter(
     ([k]) =>
       !["sort", "page", "page_size", "descending", "start", "end"].includes(k),
@@ -899,7 +895,9 @@ export function Business({
                 </div>
                 <div className="kpi-sub">
                   <span className="tnum">
-                    {(t.n - t.known).toLocaleString()} unresolved
+                    {t.n === t.known
+                      ? "All filtered deals are closed"
+                      : (t.n - t.known).toLocaleString() + " unresolved"}
                   </span>
                   <span>View open</span>
                 </div>
@@ -987,7 +985,12 @@ export function Business({
                 </div>
                 <div className="kpi-sub">
                   <span className="tnum">
-                    {t.known.toLocaleString()} known closures
+                    {t.known.toLocaleString()} known closures{" "}
+                    {quarterComparison && (
+                      <span>
+                        {quarterComparison.curr} vs {quarterComparison.prev}
+                      </span>
+                    )}
                   </span>
                 </div>
               </button>
@@ -1009,7 +1012,8 @@ export function Business({
                 </div>
                 <div className="kpi-sub">
                   <span className="tnum">
-                    Mean {formatDays(t.cycle, 1)} · {t.n.toLocaleString()} deals
+                    Mean {formatDays(t.cycle, 1)} · {t.known.toLocaleString()}{" "}
+                    closures
                   </span>
                 </div>
               </button>
@@ -1049,7 +1053,8 @@ export function Business({
                   {forecastData?.forecast ? (
                     <span className="tnum">
                       {forecastData.forecast.month} ·{" "}
-                      {(100 * forecastData.forecast.weight).toFixed(1)}% realiz.
+                      {(100 * forecastData.forecast.weight).toFixed(1)}%
+                      realization
                     </span>
                   ) : (
                     <span className="tnum">
@@ -1642,10 +1647,11 @@ export function Business({
 
                 <Plot
                   title="Quarterly Cohort Growth · %"
+                  subtitle="Against the preceding quarter. Both opening quarters must be complete with at least 80% resolved."
                   kind="diverging"
                   unit="percent"
-                  labels={growth(data.quarter).map((r) => r.label)}
-                  series={{ Change: growth(data.quarter).map((r) => r.change) }}
+                  labels={growth(fullQuarters).map((r) => r.label)}
+                  series={{ Change: growth(fullQuarters).map((r) => r.change) }}
                   pick={(v) => filterAndDrill("quarter", v)}
                 />
 
@@ -2266,7 +2272,7 @@ function Movement({ body }: { body: string }) {
       wide
       tall
       title="Stage Movement · Observed Transitions"
-      subtitle="Adjacent distinct stage observations recorded before cutoff"
+      subtitle="Each visible change counts once. Consecutive repeats are skipped. A deal can contribute several transitions, including returns."
       kind="sankey"
       labels={flow.map((r) => r.previous + " → " + r.stage)}
       series={{ Transitions: flow.map((r) => r.n) }}
