@@ -54,3 +54,4 @@ jobs:
           npm --prefix web run demo
           python -m http.server 8144 --bind 127.0.0.1 --directory web/dist-demo &
           python tests/pages.py
+          BROWSERS=chromium WIDTHS="320 1440" python tests/guides.py

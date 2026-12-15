@@ -1,3 +1,4 @@
+import os
 from pathlib import Path
 
 import sqlalchemy as sa
@@ -7,7 +8,7 @@ from pydantic import AwareDatetime
 
 from .actions import Queue, Review, append, queue
 from .analyst import Question, answer
-from .db import deals, engine, events, reviews
+from .db import deals, engine, events, profiles, reviews
 from .history import INDIA, compare, snapshots
 from .imports import import_batch
 from .metrics import Filters, measure
@@ -15,21 +16,23 @@ from .questions import Ask, interpret, provider_info, respond
 
 app = FastAPI(title="DealTrace")
 
+ALLOWED_ORIGINS = {
+    "http://localhost:5173",
+    "http://127.0.0.1:5173",
+    "http://localhost:8765",
+    "http://127.0.0.1:8765",
+    *{
+        item.strip()
+        for item in os.getenv("ALLOWED_ORIGINS", "").split(",")
+        if item.strip()
+    },
+}
+
 
 @app.middleware("http")
 async def no_cache(request, call_next):
     origin = request.headers.get("origin")
-    if (
-        request.method == "POST"
-        and origin
-        and origin
-        not in {
-            "http://localhost:5173",
-            "http://127.0.0.1:5173",
-            "http://localhost:8765",
-            "http://127.0.0.1:8765",
-        }
-    ):
+    if request.method == "POST" and origin and origin not in ALLOWED_ORIGINS:
         return Response(status_code=403)
     response = await call_next(request)
     response.headers["Cache-Control"] = "no-store"
@@ -155,7 +158,7 @@ def search(
 
 
 @app.get("/opportunities/{deal_id}/timeline")
-def timeline(deal_id: str, as_of: AwareDatetime):
+def timeline(deal_id: str, as_of: AwareDatetime, batch: str = ""):
     e = events.c
     query = (
         sa.select(events)
@@ -164,12 +167,35 @@ def timeline(deal_id: str, as_of: AwareDatetime):
         )
         .order_by(e.occurred_at, e.recorded_at, e.id)
     )
+    if batch:
+        query = query.where(e.batch_id == batch)
     with engine.connect() as conn:
         rows = [dict(row) for row in conn.execute(query).mappings()]
+        if (
+            batch
+            and not rows
+            and conn.scalar(
+                sa.select(e.id)
+                .where(
+                    e.opportunity_id == deal_id,
+                    e.occurred_at <= as_of,
+                    e.recorded_at <= as_of,
+                )
+                .limit(1)
+            )
+        ):
+            raise HTTPException(404, "No visible evidence in this dataset.")
+        profile_row = (
+            conn.execute(sa.select(profiles).where(profiles.c.id == deal_id))
+            .mappings()
+            .first()
+        )
     # Unknown IDs and IDs with no visible evidence are indistinguishable.
     fields = {key: None for key in ("name", "amount_inr", "stage", "outcome")}
     sources = {}
+    visible_ids = set()
     for row in rows:
+        visible_ids.add(row["id"])
         del row["batch_id"]
         if row["amount_inr"] is not None:
             row["amount_inr"] = str(row["amount_inr"])
@@ -180,11 +206,29 @@ def timeline(deal_id: str, as_of: AwareDatetime):
         if row["kind"] in ("won", "lost"):
             fields["outcome"] = row["kind"]
             sources["outcome"] = row["id"]
+    profile = None
+    if profile_row and profile_row["source_event"] in visible_ids:
+        profile = {
+            k: profile_row[k]
+            for k in (
+                "industry",
+                "product",
+                "region",
+                "team",
+                "rep",
+                "channel",
+                "size",
+                "budget",
+                "authority",
+                "competition",
+            )
+        }
     return {
         "opportunity_id": deal_id,
         "as_of": as_of,
         "is_demo": rows[0]["is_demo"] if rows else None,
         "state": fields,
+        "profile": profile,
         "unavailable": [k for k in fields if k not in sources],
         "supporting_event_ids": sources,
         "events": rows,

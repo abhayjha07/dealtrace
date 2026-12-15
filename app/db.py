@@ -77,6 +77,12 @@ profiles = sa.Table(
     ],
 )
 sa.Index("ix_batch_history", events.c.batch_id, events.c.opportunity_id)
+sa.Index(
+    "ix_batch_cutoff",
+    events.c.batch_id,
+    events.c.recorded_at,
+    events.c.occurred_at,
+)
 sa.Index("ix_batch_deals", deals.c.batch_id, deals.c.id)
 
 reviews = sa.Table(

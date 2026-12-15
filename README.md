@@ -4,17 +4,17 @@
 
 **What did the sales team know before the deal was lost?** DealTrace lets revenue operations teams rewind an opportunity to a specific instant, inspect the records available then and compare it with similarly priced deals.
 
-[**Live demo**](https://abhayjha07.github.io/dealtrace/) · [Run locally](#start-locally) · [Eight recorded workflows](docs/TOUR.md) · [Engineering notes](docs/ENGINEERING.md) · [![Checks](https://github.com/abhayjha07/dealtrace/actions/workflows/checks.yml/badge.svg)](https://github.com/abhayjha07/dealtrace/actions/workflows/checks.yml)
+[**Live demo**](https://abhayjha07.github.io/dealtrace/) · [Run locally](#start-locally) · [Ten recorded workflows](docs/TOUR.md) · [Engineering notes](docs/ENGINEERING.md) · [![Checks](https://github.com/abhayjha07/dealtrace/actions/workflows/checks.yml/badge.svg)](https://github.com/abhayjha07/dealtrace/actions/workflows/checks.yml)
 
-![Rewind the ₹12 lakh Lotus Logistics opportunity and watch delayed evidence appear](docs/media/rewind.gif)
+![Investigate the ₹12 lakh Lotus Logistics deal, from first call to the evidence report](docs/media/investigation.gif)
 
-The demo runs entirely in your browser with **10,004 fictional opportunities and 77,322 events**. Choose **1 · Rewind D101** to follow the investigation above. Use the local edition for CSV imports, persistent reviews, the full analyst and custom reports.
+The demo runs entirely in your browser with **10,004 fictional opportunities and 77,322 events**. Choose **Investigate a ₹12 lakh deal** to follow the case above or [preview the product tour](docs/media/tour.gif). Replay either walkthrough from the question mark in the toolbar. Use the local edition for CSV imports, persistent reviews, the full analyst and custom reports.
 
 [Deal Autopsy](#deal-autopsy) · [Analytics](#revenue-analytics) · [Forecasting](#forecasting-and-scenarios) · [Models](#model-evaluation) · [Architecture](#architecture) · [Testing](#testing)
 
 ## Deal Autopsy
 
-Lotus Logistics was considering a ₹12 lakh purchase. The buyer raised payment terms on January 9. Someone entered that conversation on January 14. A January 10 review must exclude it.
+Lotus Logistics was considering a ₹12 lakh purchase. The buyer raised payment terms on January 9. Someone entered that conversation on January 14. A January 10 review must exclude it. The workspace pairs a compact deal selector, dual-clock interactive timeline (distinguishing occurrence and recording dates), playback/zoom controls, chronological evidence feed, inspector panel, and comparison/analyst drawers.
 
 | Cutoff in January 2026, UTC | Visible evidence | What the reviewer sees |
 |---|---|---|
@@ -204,7 +204,7 @@ python tests/publication.py
 (cd web && npm run lint && npm test && npm run build && npm run demo)
 ```
 
-The clean installation runs 40 Python tests and skips two requiring offline artifacts. The prepared workspace runs 42. There are 16 frontend tests. [CI](.github/workflows/checks.yml) also exercises a disposable PostgreSQL instance and the static build in Chromium.
+The prepared workspace runs 46 backend tests and 20 frontend tests. [CI](.github/workflows/checks.yml) exercises a disposable PostgreSQL instance, production and static demo builds, Ruff, Oxlint, Prettier, and Playwright checks in Chromium.
 
 ## License and attribution
 

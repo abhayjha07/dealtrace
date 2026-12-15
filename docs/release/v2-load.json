@@ -1,0 +1,56 @@
+{
+  "search": {
+    "median": 4.71,
+    "p95": 5.0,
+    "bytes": 5341
+  },
+  "timeline": {
+    "median": 0.93,
+    "p95": 1.03,
+    "bytes": 814
+  },
+  "inference": {
+    "median": 5.48,
+    "p95": 7.37,
+    "bytes": 1266
+  },
+  "analytics": {
+    "median": 152.55,
+    "p95": 167.19,
+    "bytes": 42798
+  },
+  "historical": {
+    "median": 53.63,
+    "p95": 69.91,
+    "bytes": 4780
+  },
+  "peers": {
+    "median": 56.63,
+    "p95": 63.41,
+    "bytes": 118793
+  },
+  "filtered": {
+    "median": 57.35,
+    "p95": 68.02,
+    "bytes": 14095
+  },
+  "peers_page": {
+    "median": 53.0,
+    "p95": 56.18,
+    "bytes": 4757
+  },
+  "forecast": {
+    "median": 54.21,
+    "p95": 66.7,
+    "bytes": 62920
+  },
+  "queue": {
+    "median": 73.44,
+    "p95": 84.93,
+    "bytes": 16960
+  },
+  "four_workers": {
+    "median": 56.1,
+    "p95": 170.97
+  }
+}

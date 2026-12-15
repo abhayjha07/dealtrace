@@ -48,7 +48,10 @@ class Queue(Filters):
         "Complete",
         "Snoozed",
         "Overdue",
+        "DueToday",
         "Upcoming",
+        "Stalled",
+        "Recent",
         "Missing",
         "Changes",
         "Proposal",
@@ -65,7 +68,10 @@ def queue(conn, f):
         "Complete": "status='Complete'",
         "Snoozed": "snooze>today",
         "Overdue": "not hidden and due<today",
+        "DueToday": "not hidden and due=today",
         "Upcoming": "not hidden and due between today and today+7",
+        "Stalled": "not hidden and idle>=:days",
+        "Recent": "reviewed_at is not null and reviewed_at>=:cutoff-interval '7 days'",
         "Missing": "missing or authority is null or authority='No'",
         "Changes": "changed>=:cutoff-interval '7 days'",
         "Proposal": "stage ilike 'proposal' and idle>=:days",
@@ -79,12 +85,12 @@ def queue(conn, f):
     }[f.order]
     sql += f""", latest as (select distinct on (opportunity_id) * from review_log
     where created_at<=:cutoff order by opportunity_id,created_at desc,id desc),
-    queue as (select p.*,l.due,l.snooze,l.status,l.note,cast(:cutoff as date) today,
+    queue as (select p.*,l.due,l.snooze,l.status,l.note,l.created_at reviewed_at,cast(:cutoff as date) today,
        coalesce(l.status='Complete' or l.snooze>cast(:cutoff as date),false) hidden,
        case when l.due<cast(:cutoff as date) then 100 when l.due<=cast(:cutoff as date)+7 then 50 else 0 end
        + case when p.idle>=:days then 20 else 0 end
        + case when p.stage ilike 'proposal' and p.idle>=:days then 10 else 0 end
        + case when p.missing then 5 else 0 end priority
     from population p left join latest l on p.id=l.opportunity_id where outcome is null)
-    select *,count(*) over() total from queue where {rule} order by {sort},id limit 25 offset :skip"""
+    select *,count(*) over() total from queue where {rule} order by {sort},id limit :page_size offset :skip"""
     return [dict(r) for r in conn.execute(sa.text(sql), params).mappings()]

@@ -22,7 +22,15 @@ Use `cd web && npm ci && npm run dev` in a second terminal. Open http://localhos
 - Fictional India uses random seed 1742, four field teams, twelve sellers, six industries and unique accounts. The generation period starts January 2023 and stops before December 2026. Latent fit, independent noise, contract scale and variable activity timing create uncertainty. The seasonality and behavioral rules are invented. Every generated opportunity, batch and event is marked demo. The observation window is truncated. A December 15 view flags all 639 unresolved deals because the last activity is November 30. Use an earlier UTC cutoff for a less stale population.
 - The independent original four-deal fixture and D101 events are unchanged. CSV imports get their own byte fingerprint and transaction. Earlier data never gets updated by a new batch. Use unique IDs across batches. The unscoped legacy list can browse non-generated records. Analytical populations and peer comparisons require one batch. Imported CSVs do not have the synthetic profile columns. Unsupported dimensions are unknown. Current-only uploads are browsable in Deal Autopsy but excluded from historical metrics.
 
+## First visit and replay
+
+The Help Center offers two guided paths on installations with both original and generated batches. The original cases alone support the D101 investigation. A versioned local preference remembers the welcome screen. Blocking storage leaves the current session usable. Workspace filters are keyed by dataset and destination. The tour mounts temporary views inside a modal and keeps the original view mounted for cancellation. The guided Analyst request explicitly uses local rules.
+
+Run `python tests/guides.py` against the static server below or pass the populated app URL. The default matrix covers Chromium, Firefox and WebKit with nine widths. Use `BROWSERS=chromium WIDTHS="320 1440"` for a shorter run. The navigation benchmark includes the first welcome dismissal.
+
 ## Metric contract
+
+Quarterly badges compare the latest eligible opening quarters only if consecutive. Both must be complete UTC calendar periods within the date filter with at least 80% resolved. Revenue changes divide by previous won revenue and omit unavailable or zero baselines. Win-rate changes use percentage points. Quarterly forecast bars require three actuals and three estimates. The forecast uses the entire generated source. The overview hides that estimate under population filters.
 
 All historical paths require both occurrence and recording at or before the cutoff. The last nonblank observation per field wins in occurrence, recording, ID order. Only a visible won or lost event resolves a deal. The server never imputes a current snapshot into a historical population. Retrospective mode means all evidence available by the displayed current time. Historical mode restricts the screen and exported JSON to the visible evidence. Earlier requests are aborted or discarded when the scope changes.
 
@@ -44,7 +52,7 @@ Calibration error uses ten equal-width bins weighted by sample count. PR-AUC use
 
 ## Architecture and storage
 
-Vite serves the TypeScript shell on loopback and strips /api when forwarding to FastAPI. The synchronous API uses one SQLAlchemy pool. PostgreSQL computes scoped snapshots and aggregations. There is no separate task queue or external CRM. Client pages are loaded on demand. Named views use browser storage scoped by dataset, with forecast month added for scenarios. Theme and sidebar settings are browser-wide. Conversation history lives in the active scope and clears on navigation or scope change. The side drawer writes only personal review entries.
+Vite serves the TypeScript shell on loopback (default port 5173, configurable via `VITE_PORT` and `API_TARGET`) and strips `/api` when forwarding to FastAPI. The synchronous API uses one SQLAlchemy pool, indexed on `deal_events (batch_id, recorded_at, occurred_at)` via Alembic revision `0ec518b475fa`. PostgreSQL computes scoped snapshots and aggregations. There is no separate task queue or external CRM. Client pages and chart sub-bundles are split and loaded on demand. Named views use browser storage scoped by dataset, with forecast month added for scenarios. Theme, collapsible navigation, and table column settings are browser-wide. Navigation links preserve `aria-current="page"`, support browser history (`pushState`/`popstate`/`hashchange`), and keep historical orientation across workspaces while explicitly gating Research pages that require latest snapshots. The side drawer writes only personal review entries.
 
 |Relation|Keys and meaning|
 |---|---|
@@ -102,7 +110,7 @@ Run `cd web && npm run demo`. The packaging script assembles dist-demo from bund
 
 The binary fixture is gzip-compressed JSON. Its records arrays contain opportunity ID, event ID, UTC occurrence and recording seconds, kind, description, observed name, INR and stage. Profiles contain opportunity ID, industry, product, rep, team, region, channel, budget, authority and competition. The export is limited to the two fictional batches with pinned IDs in app/history.py. It also contains the historical forecast ledger, aggregate model reports without high-error rows and one fixed IN00003 explanation. Do not export a new database wholesale. Never include notes, uploaded data, serialized classifiers or source benchmark rows.
 
-The browser reconstructs visible fields and calculations in web/demo.js. It has no API server. The entire fictional fixture is downloadable. Historical filtering here demonstrates the algorithm and is not a confidentiality control. Use the local edition to import, write notes, configure an analyst, produce a new PDF or score other eligible opportunities. Changes to scenarios, theme and filters stay in the browser. The sample reports have fixed cutoffs. Opening #forecast, #scenarios or #model-lab selects that workspace. Reloading starts a fresh investigation.
+The browser reconstructs visible fields and calculations in web/demo.js. It has no API server. The entire fictional fixture is downloadable. Historical filtering here demonstrates the algorithm and is not a confidentiality control. Use the local edition to import, write notes, configure an analyst, produce a new PDF or score other eligible opportunities. Changes to scenarios, theme and filters stay in the browser. The sample reports have fixed cutoffs. Hash deep-links restore destination, dataset, deal, and cutoff across reloads and browser history navigation.
 
 ### Optional containers
 

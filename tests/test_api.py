@@ -1,12 +1,39 @@
+import asyncio
 from pathlib import Path
 from uuid import uuid4
 
+import httpx
 import pytest
 import sqlalchemy as sa
-from fastapi.testclient import TestClient
 
 from app import main
 from app.db import batches, deals, events, metadata
+
+
+class SyncASGITransport(httpx.BaseTransport):
+    def __init__(self, app):
+        self._transport = httpx.ASGITransport(app=app)
+
+    def handle_request(self, request: httpx.Request) -> httpx.Response:
+        async def _run() -> httpx.Response:
+            async_req = httpx.Request(
+                method=request.method,
+                url=request.url,
+                headers=request.headers,
+                content=request.read(),
+            )
+            res = await self._transport.handle_async_request(async_req)
+            body = await res.aread()
+            await res.aclose()
+            return httpx.Response(
+                status_code=res.status_code,
+                headers=res.headers,
+                content=body,
+                extensions=res.extensions,
+            )
+
+        return asyncio.run(_run())
+
 
 OP = Path("samples/opportunities.csv").read_bytes()
 EV = Path("samples/events.csv").read_bytes()
@@ -24,7 +51,9 @@ def client(monkeypatch):
     monkeypatch.setattr(main, "engine", test_engine)
     try:
         metadata.create_all(test_engine)
-        with TestClient(main.app) as api:
+        with httpx.Client(
+            transport=SyncASGITransport(main.app), base_url="http://testserver"
+        ) as api:
             yield api
     finally:
         test_engine.dispose()
@@ -468,3 +497,124 @@ def test_analyst_filters_and_follow_up(client, monkeypatch):
         client.post("/demo", headers={"Origin": "https://example.org"}).status_code
         == 403
     )
+
+
+def test_v2_filters_actions_and_questions(client, monkeypatch):
+    monkeypatch.delenv("ANALYST_MODEL", raising=False)
+    batch = client.post("/demo").json()["batch_id"]
+    # Invalid date/amount bounds rejected cleanly
+    assert (
+        client.post(
+            "/metrics",
+            json={
+                "batch": batch,
+                "as_of": LATE,
+                "start": "2026-02-01",
+                "end": "2026-01-01",
+            },
+        ).status_code
+        == 422
+    )
+    assert (
+        client.post(
+            "/metrics",
+            json={"batch": batch, "as_of": LATE, "minimum": 500000, "maximum": 100000},
+        ).status_code
+        == 422
+    )
+    # Outcome="open" filter and cycle_bucket grouping match backend snapshot
+    open_only = client.post(
+        "/metrics", json={"batch": batch, "as_of": LATE, "outcome": "open"}
+    ).json()
+    assert open_only["total"][0]["n"] == 1 and open_only["total"][0]["known"] == 0
+    full_stats = client.post("/metrics", json={"batch": batch, "as_of": LATE}).json()
+    assert (
+        sum(r["n"] for r in full_stats["cycle_bucket"] if r["label"] != "Unknown") == 3
+    )
+    # Timeline profile is null when deal has no opening_profiles row
+    assert rewind(client, LATE)["profile"] is None
+    # New Action Center views: Stalled, DueToday, Recent
+    path = "/opportunities/D103/reviews"
+    from datetime import UTC, datetime
+
+    today_str = datetime.now(UTC).date().isoformat()
+    assert client.post(
+        path,
+        json={
+            "batch": batch,
+            "note": "Check today",
+            "status": "Review",
+            "due": today_str,
+        },
+    ).is_success
+    future_cutoff = f"{today_str}T23:59:59Z"
+    assert (
+        client.post(
+            "/actions",
+            json={"as_of": future_cutoff, "batch": batch, "view": "DueToday"},
+        ).json()[0]["id"]
+        == "D103"
+    )
+    assert (
+        client.post(
+            "/actions", json={"as_of": future_cutoff, "batch": batch, "view": "Recent"}
+        ).json()[0]["id"]
+        == "D103"
+    )
+    assert client.post(
+        "/actions", json={"as_of": EARLY, "batch": batch, "view": "Stalled", "days": 1}
+    ).json()
+    # Expanded deterministic analyst tools respect historical boundaries
+    early_summary = client.post(
+        "/ask",
+        json={
+            "question": "Show open pipeline and win rate",
+            "filters": {"batch": batch, "as_of": EARLY},
+        },
+    ).json()
+    assert early_summary["tool"] == "pipeline_summary"
+    assert "0 wins / 0 closures" in early_summary["rows"][1]["fact"]
+    top = client.post(
+        "/ask",
+        json={
+            "question": "What are the top deals?",
+            "filters": {"batch": batch, "as_of": LATE},
+        },
+    ).json()
+    assert top["tool"] == "top_deals" and len(top["rows"]) == 4
+
+
+def test_wrong_dataset_does_not_return_timeline(client):
+    assert upload(client).status_code == 200
+    response = client.get(
+        "/opportunities/D101/timeline?as_of=2026-02-01T00:00:00Z&batch=wrong"
+    )
+    assert response.status_code == 404
+    assert "Lotus" not in response.text
+
+
+def test_report_currency():
+    from app.dossier import money
+
+    assert money(136156729.78) == "INR 13,61,56,729.78"
+    assert money(None) == "Unavailable"
+
+
+def test_guided_question_stays_local(client, monkeypatch):
+    from app import questions
+
+    batch = client.post("/demo").json()["batch_id"]
+    monkeypatch.setenv("ANALYST_MODEL", "unused")
+    monkeypatch.setenv("ANALYST_KEY", "unused")
+    monkeypatch.setattr(
+        questions.httpx, "post", lambda *a, **kw: pytest.fail("External request")
+    )
+    result = client.post(
+        "/ask",
+        json={
+            "local_only": True,
+            "question": "Inactive for 21 days",
+            "filters": {"batch": batch, "as_of": "2026-02-02T00:00:00Z"},
+        },
+    )
+    assert result.json()["rows"][0]["id"] == "D103"

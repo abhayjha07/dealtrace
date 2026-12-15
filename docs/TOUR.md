@@ -2,17 +2,29 @@
 
 [Live demo](https://abhayjha07.github.io/dealtrace/) · [Installation](../README.md#start-locally) · [Technical review](release/REPORT.md)
 
-These recordings use the local application against an isolated PostgreSQL copy with fictional records. The public edition is read-only.
+The public edition is read-only. The guided paths and revenue workflows below use that browser build. Local review tracking uses disposable PostgreSQL data.
 
-## Revenue overview
+## First visit
 
-Hover over opening cohorts, filter a stage and follow the count into the underlying records.
+Choose a tour, investigate a single case, or dismiss the welcome screen. Use the question mark to replay either path. Left and right arrow keys change steps. Escape returns to the previous workspace.
+
+![Welcome, workspace tour and evidence links](media/tour.gif)
+
+## The ₹12 lakh deal
+
+Follow D101 from discovery to the investigation report. Step back from January 14 to January 10 to see the late entry disappear.
+
+![Guided investigation with original fictional records](media/investigation.gif)
+
+## Overview and pipeline
+
+Start from opening-vs-realized revenue cohorts with immature recent cohorts marked, toggle open/all/closed stage distributions by count or INR value, and drill into underlying records while preserving filters.
 
 ![Overview and stage filter](media/overview.gif)
 
 ## Deal Autopsy
 
-D101 starts in Proposal. A late payment-terms note appears before the closing record.
+At the January 10 cutoff D101 is in Proposal. A late payment-terms note appears before the closing record.
 
 ![January 10 through January 19](media/rewind.gif)
 
@@ -58,4 +70,4 @@ The local edition supports writing and reviewing follow-ups. This recording uses
 
 [Overview](media/overview.png) · [Pipeline](media/pipeline.png) · [Analytics](media/analytics.png) · [Forecast](media/forecast.png) · [Scenario result](media/scenario-result.png) · [Review queue](media/actions.png) · [Review form](media/follow-up.png) · [Conversation](media/analyst.png) · [Model Lab](media/models.png) · [Data sources](media/sources.png) · [Dark theme](media/dark.png) · [Mobile](media/mobile.png)
 
-[Deployed desktop](media/public-1440.png) · [Deployed mobile](media/public-390.png)
+[Public desktop](media/public-1440.png) · [Public mobile](media/public-390.png)
