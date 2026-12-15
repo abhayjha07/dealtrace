@@ -1,4 +1,5 @@
 import json
+import os
 import statistics
 import time
 from pathlib import Path
@@ -11,7 +12,7 @@ from app.main import engine
 from app.metrics import Filters, statement
 
 at = "2026-12-15T00:00:00Z"
-c = httpx.Client(base_url="http://127.0.0.1:8765", timeout=30)
+c = httpx.Client(base_url=os.getenv("API_URL", "http://127.0.0.1:8765"), timeout=30)
 out = {}
 for name, url, body in [
     ("search", "/opportunities?batch=" + INDIA + "&q=Avani", None),

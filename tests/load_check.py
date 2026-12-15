@@ -1,6 +1,7 @@
 """Run against loopback only. No request bodies or CRM records written."""
 
 import json
+import os
 import statistics
 import sys
 import time
@@ -42,7 +43,9 @@ def summary(samples):
 
 if __name__ == "__main__":
     result = {}
-    with httpx.Client(base_url="http://127.0.0.1:8765", timeout=40) as client:
+    with httpx.Client(
+        base_url=os.getenv("API_URL", "http://127.0.0.1:8765"), timeout=40
+    ) as client:
         original = list(routes)
         routes["peers_page"] = (routes["peers"][0] + "&size=25", None)
         routes["forecast"] = ("/forecast?batch=" + INDIA + "&as_of=" + at, None)
