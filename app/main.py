@@ -1,8 +1,12 @@
+from pathlib import Path
+
 import sqlalchemy as sa
 from fastapi import FastAPI, Query, UploadFile
 from pydantic import AwareDatetime
 
 from .db import deals, engine, events
+from fastapi.responses import FileResponse
+from .history import snapshots
 from .imports import import_batch
 
 app = FastAPI(title="DealTrace")
@@ -23,30 +27,42 @@ def ingest(opportunities: UploadFile, events: UploadFile | None = None):
         )
 
 
+SAMPLES = Path(__file__).resolve().parents[1] / "samples"
+
+
+@app.post("/demo")
+def demo():
+    with engine.begin() as conn:
+        return import_batch(conn, (SAMPLES / "opportunities.csv").read_bytes(),
+                            (SAMPLES / "events.csv").read_bytes())
+
+
+@app.get("/samples/{file}")
+def sample(file: str):
+    from fastapi import HTTPException
+    if file not in ("opportunities.csv", "events.csv"):
+        raise HTTPException(404)
+    return FileResponse(SAMPLES / file, filename=file)
+
+
 @app.get("/opportunities")
 def search(
-    q: str = "",
+    q: str = "", stage: str = "", as_of: AwareDatetime | None = None,
     page: int = Query(1, ge=1, le=1000000),
     size: int = Query(25, ge=1, le=100),
 ):
-    match = sa.or_(
-        deals.c.id.icontains(q, autoescape=True),
-        deals.c.name.icontains(q, autoescape=True),
-    )
-    query = (
-        sa.select(deals)
-        .where(match)
-        .order_by(deals.c.id)
-        .offset((page - 1) * size)
-        .limit(size)
-    )
+    table = snapshots(as_of) if as_of else deals
+    c = table.c
+    match = sa.or_(c.id.icontains(q, autoescape=True), c.name.icontains(q, autoescape=True))
+    if stage:
+        match = sa.and_(match, c.stage == stage)
+    query = sa.select(table).where(match).order_by(c.id).offset((page - 1) * size).limit(size)
     with engine.connect() as conn:
-        total = conn.scalar(sa.select(sa.func.count()).select_from(deals).where(match))
-        items = [
-            dict(row, amount_inr=str(row.amount_inr))
-            for row in conn.execute(query).mappings()
-        ]
-    return {"page": page, "size": size, "total": total, "items": items}
+        stages = conn.scalars(sa.select(c.stage).where(c.stage.is_not(None)).distinct().order_by(c.stage)).all()
+        total = conn.scalar(sa.select(sa.func.count()).select_from(table).where(match))
+        items = [dict(row, amount_inr=str(row.amount_inr) if row.amount_inr is not None else None)
+                 for row in conn.execute(query).mappings()]
+    return {"page": page, "size": size, "total": total, "items": items, "stages": stages}
 
 
 @app.get("/opportunities/{deal_id}/timeline")
