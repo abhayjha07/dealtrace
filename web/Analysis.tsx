@@ -1,6 +1,6 @@
 import { Peer, Waterfall } from "./Investigation";
 import type { Timeline } from "./api";
-import { useState, useRef } from "react";
+import { useState, useRef, useEffect } from "react";
 import {
   ChartNoAxesColumn,
   Sparkles,
@@ -43,7 +43,10 @@ export default function Analysis({
     [busy, spin] = useState(false),
     [answer, show] = useState<Answer>(),
     [error, fail] = useState("");
+  const task = useRef<AbortController | null>(null);
+  useEffect(() => () => task.current?.abort(), []);
   async function ask() {
+    task.current = new AbortController();
     spin(true);
     fail("");
     show(undefined);
@@ -51,6 +54,7 @@ export default function Analysis({
       show(
         await api(path + "/analyst", {
           method: "POST",
+          signal: task.current.signal,
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ focus, as_of: at }),
         }),
@@ -159,6 +163,9 @@ export default function Analysis({
         >
           <option value="warnings">Which warning signs were visible?</option>
           <option value="changes">What changed in this deal?</option>
+          <option value="prediction">Explain this prediction</option>
+          <option value="peers">Show similar won opportunities</option>
+          <option value="before">What was known before proposal?</option>
           <option value="comparison">How do similar deals compare?</option>
         </select>
         <button className="primary ask" disabled={busy || !c} onClick={ask}>
@@ -171,6 +178,7 @@ export default function Analysis({
                 : "Ask analyst"}{" "}
           <ArrowRight />
         </button>
+        {busy && <button onClick={() => task.current?.abort()}>Cancel</button>}
         {error && <p role="alert">{error}</p>}
         {answer && (
           <div aria-live="polite">

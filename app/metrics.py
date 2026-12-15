@@ -40,7 +40,7 @@ class Filters(BaseModel):
     incomplete: bool = False
 
 
-def statement(f, records=False):
+def population(f):
     # Identifiers come only from the fixed dimension list and validated sort enum.
     where = ["true"]
     params = f.model_dump()
@@ -78,7 +78,7 @@ def statement(f, records=False):
     select o.*,p.industry,p.product,p.rep,p.region,p.channel,p.team,
     to_char(opened,'YYYY-MM') as month,to_char(opened,'YYYY-"Q"Q') as quarter,
     case when amount is null then null when amount<500000 then '1 · Under 5L' when amount<1500000 then '2 · 5–15L' when amount<3000000 then '3 · 15–30L' else '4 · 30L+' end band,
-    case when closed is not null then 'Closed' when changed is null then null when :cutoff-changed<interval '14 days' then '01–13d' when :cutoff-changed<interval '30 days' then '14–29d' else '30d+' end age,
+    case when closed is not null then 'Closed' when changed is null then null when :cutoff-changed<interval '14 days' then '00–13d' when :cutoff-changed<interval '30 days' then '14–29d' else '30d+' end age,
     floor(extract(epoch from (:cutoff-touched))/86400)::int idle,
     extract(epoch from (closed-opened))/86400 cycle,
     amount is null or stage is null or name is null or (p.id is not null and (p.authority is null or p.budget is null or p.competition is null)) missing
@@ -86,6 +86,11 @@ def statement(f, records=False):
     and exists(select 1 from deal_events e where e.id=p.source_event and e.occurred_at<=:cutoff and e.recorded_at<=:cutoff)),
     population as materialized (select * from base where {" and ".join(where)})
     """
+    return sql, params
+
+
+def statement(f, records=False):
+    sql, params = population(f)
     if records:
         sql += f"""select *,count(*) over() total from population order by {f.sort} {"desc" if f.descending else "asc"} nulls last,id limit 25 offset :skip"""
     else:
@@ -96,7 +101,7 @@ def statement(f, records=False):
         count(*) filter(where outcome='won') wins,count(closed) known,
         count(*) filter(where outcome is null and idle>=14) stalled,
         count(*) filter(where missing) missing,
-        sum(amount) pipeline,sum(amount) filter(where outcome is null) active,
+        max(touched) latest,sum(amount) pipeline,sum(amount) filter(where outcome is null) active,
         sum(amount) filter(where outcome='won') revenue,
         max(amount) filter(where outcome='won') biggest,
         avg(amount) average,percentile_cont(.5) within group(order by amount) median,
@@ -116,3 +121,16 @@ def measure(conn, f, records=False):
         key = row.pop("dimension")
         result.setdefault(key, []).append(row)
     return result
+
+
+def movement(conn, f):
+    conn.execute(sa.text("SET LOCAL TIME ZONE 'UTC'"))
+    sql, params = population(f)
+    sql += """, paths as (
+        select e.opportunity_id, e.stage,lag(e.stage) over (partition by e.opportunity_id
+        order by e.occurred_at,e.recorded_at,e.id) previous
+        from deal_events e join population p on p.id=e.opportunity_id
+        where e.stage is not null and e.occurred_at<=:cutoff and e.recorded_at<=:cutoff)
+        select previous,stage,count(*) n from paths where previous is not null and previous<>stage
+        group by previous,stage order by previous,stage"""
+    return [dict(r) for r in conn.execute(sa.text(sql), params).mappings()]

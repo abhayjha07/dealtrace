@@ -13,7 +13,7 @@ from pydantic import AwareDatetime, BaseModel, ConfigDict, Field
 
 class Question(BaseModel):
     as_of: AwareDatetime
-    focus: Literal["warnings", "changes", "comparison"]
+    focus: Literal["warnings", "changes", "comparison", "prediction", "before", "peers"]
 
 
 class Choice(BaseModel):
@@ -140,4 +140,60 @@ def answer(question, view, cohort):
         "mode": "AI-assisted" if provider and records else "Rules-based",
         "findings": findings,
         "missing": None if findings else missing[question.focus],
+    }
+
+
+def investigate(focus, view, cohort, score):
+    findings = []
+    if focus == "prediction" and score.get("factors"):
+        for factor in sorted(
+            score["factors"], key=lambda f: abs(f["delta"]), reverse=True
+        )[:4]:
+            findings.append(
+                {
+                    "source": factor["source"],
+                    "type": "event",
+                    "fact": f"{factor['key']} = {factor['value']} · {factor['delta'] * 100:+.2f} pp",
+                    "interpretation": "Day-14 synthetic replay. Sequential change from reference, not causal.",
+                }
+            )
+    if focus == "peers" and cohort:
+        for peer in [p for p in cohort["members"] if p["outcome"] == "won"][:5]:
+            findings.append(
+                {
+                    "source": "cohort",
+                    "type": "comparison",
+                    "fact": f"{peer['id']} · ₹{peer['amount_inr']} · closure {peer['outcome_source']}",
+                    "interpretation": "Within the recorded amount band. Other circumstances may differ.",
+                }
+            )
+    if focus == "before":
+        proposal = min(
+            (
+                e["recorded_at"]
+                for e in view["events"]
+                if (e["stage"] or "").lower() == "proposal"
+            ),
+            default=None,
+        )
+        if proposal:
+            for e in view["events"]:
+                if e["recorded_at"] < proposal:
+                    findings.append(
+                        {
+                            "source": e["id"],
+                            "type": "event",
+                            "fact": e["detail"],
+                            "interpretation": "Recorded before the first documented proposal stage.",
+                        }
+                    )
+    return {
+        "mode": "Rules-based",
+        "as_of": view["as_of"],
+        "findings": findings,
+        "missing": None
+        if findings
+        else score.get(
+            "unavailable", "No matching recorded evidence for this question."
+        ),
     }

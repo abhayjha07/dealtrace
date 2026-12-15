@@ -499,10 +499,12 @@ function Shell({ initial }: { initial: Sources }) {
   }, [dark]);
   function update(v: Scope) {
     setScope(v);
-    localStorage.setItem("filters-" + batch, JSON.stringify(v));
+    if (!cut) localStorage.setItem("filters-" + batch, JSON.stringify(v));
   }
   function change(v: string) {
     setCut(v);
+    setScope({});
+    search("");
     refresh(new Date().toISOString());
     tell("");
     open(false);
@@ -514,7 +516,11 @@ function Shell({ initial }: { initial: Sources }) {
     setScope(JSON.parse(localStorage.getItem("filters-" + b) || "{}"));
   }
   function go(p: string) {
-    if (cut) return;
+    if (
+      cut &&
+      (page === "Deal Autopsy" || ["Model Lab", "Data Sources"].includes(p))
+    )
+      return;
     setPage(p);
     tell("");
     window.scrollTo(0, 0);
@@ -547,7 +553,13 @@ function Shell({ initial }: { initial: Sources }) {
   }
   const source = generated ? batch : batch || sources.history[0]?.id || DEMO;
   const scopePage = !["Data Sources", "Model Lab"].includes(page);
-  const allowed = nav.filter(([v]) => !cut || v === "Deal Autopsy");
+  const allowed = nav.filter(
+    ([v]) =>
+      !cut ||
+      (page === "Deal Autopsy"
+        ? v === "Deal Autopsy"
+        : !["Model Lab", "Data Sources"].includes(v)),
+  );
   return (
     <div className={"shell " + (mini ? "mini" : "")}>
       <nav>
@@ -614,8 +626,36 @@ function Shell({ initial }: { initial: Sources }) {
                   ? "Investigation"
                   : "Revenue operations"}
               </div>
-              <h1>{page === "Overview" ? "Revenue overview" : page}</h1>
+              {page === "Deal Autopsy" ? (
+                <h2>Deal Autopsy</h2>
+              ) : (
+                <h1>{page === "Overview" ? "Revenue overview" : page}</h1>
+              )}
             </div>
+            {scopePage && page !== "Deal Autopsy" && (
+              <form
+                className="tools"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  change(
+                    new Date(
+                      String(new FormData(e.currentTarget).get("snapshot")) +
+                        "Z",
+                    ).toISOString(),
+                  );
+                }}
+              >
+                <input
+                  type="datetime-local"
+                  name="snapshot"
+                  aria-label="Analytics cutoff"
+                  key={now}
+                  required
+                  defaultValue={(cut || now).slice(0, 16)}
+                />
+                <button>Apply UTC</button>
+              </form>
+            )}
             {scopePage &&
               (cut ? (
                 <small>
@@ -701,7 +741,9 @@ function Shell({ initial }: { initial: Sources }) {
               update={update}
               inspect={inspect}
               go={go}
-              at={now}
+              at={cut || now}
+              historical={!!cut}
+              key={page + cut}
             />
           )}
         </div>

@@ -87,8 +87,44 @@ export function Plot({
       },
     };
     const data = Object.values(series)[0];
-    if (kind === "heatmap") {
-      const cells = labels.map((_, i) => [i % 12, Math.floor(i / 12), data[i]]);
+    if (kind === "sankey") {
+      const links = labels.map((v, i) => ({
+        source: "From " + v.split(" → ")[0],
+        target: "To " + v.split(" → ").slice(1).join(" → "),
+        value: data[i],
+      }));
+      c.setOption({
+        ...base,
+        tooltip: { renderMode: "richText" },
+        series: [
+          {
+            type: "sankey",
+            left: "2%",
+            right: "3%",
+            top: 12,
+            bottom: 12,
+            nodeWidth: 10,
+            layoutIterations: 20,
+            label: { color: text, fontSize: 11 },
+            lineStyle: { color: "gradient", opacity: 0.22 },
+            emphasis: { focus: "adjacency" },
+            data: [...new Set(links.flatMap((v) => [v.source, v.target]))].map(
+              (name) => ({
+                name,
+                label: { position: name.startsWith("From") ? "right" : "left" },
+              }),
+            ),
+            links,
+          },
+        ],
+      });
+    } else if (kind === "heatmap") {
+      const years = [...new Set(labels.map((v) => v.slice(0, 4)))];
+      const cells = labels.map((v, i) => [
+        Number(v.slice(-2)) - 1,
+        years.indexOf(v.slice(0, 4)),
+        data[i],
+      ]);
       c.setOption({
         ...base,
         tooltip: {
@@ -98,11 +134,11 @@ export function Plot({
         },
         xAxis: {
           type: "category",
-          data: labels.slice(0, 12).map((s) => s.slice(-2)),
+          data: Array.from({ length: 12 }, (_, i) => String(i + 1)),
         },
         yAxis: {
           type: "category",
-          data: labels.filter((_, i) => i % 12 === 0).map((s) => s.slice(0, 4)),
+          data: years,
         },
         visualMap: {
           show: false,

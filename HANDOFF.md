@@ -36,3 +36,4 @@ GET /health, GET /samples/{file}, POST /demo, POST /import, GET /opportunities a
 Recovery branch checkpoint/1c12211. Run alembic upgrade head then python -m app.prepare for the pinned public files and fictional Indian batch. Profiles attach to first evidence. Comparisons require the same batch. Raw data stays in ignored local/.
 Analytics milestone: POST /metrics uses UTC first-observation cohorts, /sources exposes local provenance. See docs/plan.txt.
 Training milestone: python -m app.training persists local versioned models. Only India allows day-14 inference, beginning 2026. Maven selected the prior. Salvirt is retrospective.
+UI and question tools: seven destinations, source-specific analytics, deterministic /ask and optional validated provider routing. Run checks below before release.

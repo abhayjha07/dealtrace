@@ -10,6 +10,7 @@ from .db import deals, engine, events
 from .history import INDIA, compare, snapshots
 from .imports import import_batch
 from .metrics import Filters, measure
+from .questions import Ask, respond, route
 
 app = FastAPI(title="DealTrace")
 
@@ -158,8 +159,21 @@ def comparison(deal_id: str, as_of: AwareDatetime):
 def analyst(deal_id: str, question: Question):
     view = timeline(deal_id, question.as_of)
     cohort = (
-        comparison(deal_id, question.as_of) if question.focus == "comparison" else None
+        comparison(deal_id, question.as_of)
+        if question.focus in ("comparison", "peers")
+        else None
     )
+    if question.focus in ("prediction", "before", "peers"):
+        from .analyst import investigate
+
+        return investigate(
+            question.focus,
+            view,
+            cohort,
+            prediction(deal_id, question.as_of)
+            if question.focus == "prediction"
+            else {},
+        )
     return answer(question, view, cohort)
 
 
@@ -207,3 +221,18 @@ def prediction(deal_id: str, as_of: AwareDatetime):
 
     with engine.connect() as conn:
         return forecast(conn, deal_id, as_of)
+
+
+@app.post("/ask")
+def ask_business(request: Ask):
+    tool, mode = route(request.question)
+    with engine.connect() as conn:
+        return respond(conn, request.filters, tool, mode)
+
+
+@app.post("/movement")
+def transitions(filters: Filters):
+    from .metrics import movement
+
+    with engine.connect() as conn:
+        return movement(conn, filters)

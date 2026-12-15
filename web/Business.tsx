@@ -136,6 +136,7 @@ type Group = {
   stalled: number;
   missing: number;
   biggest: number;
+  latest: string;
 };
 type Row = {
   id: string;
@@ -168,6 +169,7 @@ export function Business({
   inspect,
   go,
   at,
+  historical,
 }: {
   page: string;
   batch: string;
@@ -176,6 +178,7 @@ export function Business({
   inspect: (id: string) => void;
   go: (page: string) => void;
   at: string;
+  historical: boolean;
 }) {
   const [more, expand] = useState(false),
     [refresh, retry] = useState(0);
@@ -198,7 +201,12 @@ export function Business({
     fail("");
     const timer = setTimeout(
       () =>
-        Promise.all([fire(false), fire(true)])
+        Promise.all([
+          fire(false),
+          ["Overview", "Opportunities"].includes(page)
+            ? fire(true)
+            : Promise.resolve([]),
+        ])
           .then(([stats, rows]) => {
             if (!c.signal.aborted) set({ body, stats, rows });
           })
@@ -211,7 +219,7 @@ export function Business({
       clearTimeout(timer);
       c.abort();
     };
-  }, [body, refresh]);
+  }, [body, refresh, page]);
   const data = response?.body === body ? response.stats : undefined,
     rows = data ? response!.rows : [],
     t = data?.total[0];
@@ -273,15 +281,17 @@ export function Business({
         <button onClick={() => expand(!more)} aria-pressed={more}>
           <SlidersHorizontal /> Filters
         </button>
-        <button
-          onClick={() => {
-            localStorage.setItem("view-" + batch, JSON.stringify(scope));
-            retry(refresh + 1);
-          }}
-        >
-          <Bookmark /> Save view
-        </button>
-        {saved && (
+        {!historical && (
+          <button
+            onClick={() => {
+              localStorage.setItem("view-" + batch, JSON.stringify(scope));
+              retry(refresh + 1);
+            }}
+          >
+            <Bookmark /> Save view
+          </button>
+        )}
+        {!historical && saved && (
           <button onClick={() => update(JSON.parse(saved))}>Restore</button>
         )}
         <button onClick={() => update({})} title="Reset filters">
@@ -356,6 +366,10 @@ export function Business({
             <>
               {page !== "Opportunities" && (
                 <>
+                  <p>
+                    Last observed activity · {stamp(t.latest)}　/　Snapshot ·{" "}
+                    {stamp(at)}
+                  </p>
                   <div className="kpis">
                     {[
                       [
@@ -465,6 +479,28 @@ export function Business({
                         <small>Complete {pct(t.n - t.missing, t.n)}</small>
                       </div>
                       <div className="plots">
+                        <Movement key={body} body={body} />
+                        <Plot
+                          title="Outcome funnel · counts"
+                          kind="funnel"
+                          labels={["Observed", "Closed", "Won"]}
+                          series={{ Count: [t.n, t.known, t.wins] }}
+                        />
+                        <Plot
+                          title="Calendar opening cohorts · conversion %"
+                          kind="heatmap"
+                          labels={data.month
+                            .filter((g) => g.known)
+                            .map((g) => g.label)}
+                          series={{
+                            Percent: data.month
+                              .filter((g) => g.known)
+                              .map(
+                                (g) => +((100 * g.wins) / g.known).toFixed(1),
+                              ),
+                          }}
+                          pick={(v) => filter("month", v)}
+                        />
                         {chart("industry", "Industry · won ₹", "revenue")}
                         {chart("product", "Product · won ₹", "revenue")}
                         {chart("channel", "Channel · won ₹", "revenue")}
@@ -591,5 +627,37 @@ export function Business({
         </>
       )}
     </>
+  );
+}
+
+function Movement({ body }: { body: string }) {
+  const [flow, set] =
+    useState<{ stage: string; previous: string; n: number }[]>();
+  const [error, fail] = useState(false);
+  useEffect(() => {
+    const c = new AbortController();
+    api("/movement", {
+      signal: c.signal,
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body,
+    })
+      .then((v) => {
+        if (!c.signal.aborted) set(v);
+      })
+      .catch(() => fail(true));
+    return () => c.abort();
+  }, [body]);
+  if (error) return <p>Movement unavailable.</p>;
+  return flow ? (
+    <Plot
+      wide
+      title="Stage movement · observed transitions"
+      kind="sankey"
+      labels={flow.map((r) => r.previous + " → " + r.stage)}
+      series={{ Transitions: flow.map((r) => r.n) }}
+    />
+  ) : (
+    <p>Reading stage changes…</p>
   );
 }
