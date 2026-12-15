@@ -186,3 +186,24 @@ def sources():
             "quality": json.loads(report.read_text()) if report.exists() else {},
             "history": [dict(r) for r in rows],
         }
+
+
+@app.get("/models")
+def models():
+    import json
+
+    return [
+        json.loads(p.read_text())
+        for p in (
+            Path("local") / f"{name}.json" for name in ["India", "Maven", "Salvirt"]
+        )
+        if p.exists()
+    ]
+
+
+@app.get("/opportunities/{deal_id}/prediction")
+def prediction(deal_id: str, as_of: AwareDatetime):
+    from .inference import forecast
+
+    with engine.connect() as conn:
+        return forecast(conn, deal_id, as_of)
