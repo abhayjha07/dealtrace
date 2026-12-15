@@ -476,6 +476,16 @@ const nav = [
   ["Data Sources", FolderKanban],
   ["AI Provider", Plug],
 ] as const;
+const destinations = nav.filter(
+  ([name]) => !__DEMO__ || !["AI Provider", "Data Sources"].includes(name),
+);
+const anchor = (page: string) => "#" + page.toLowerCase().replaceAll(" ", "-");
+function publicRoute() {
+  return (
+    destinations.find(([name]) => anchor(name) === location.hash)?.[0] ??
+    "Overview"
+  );
+}
 function App() {
   const { data, status } = useData<Sources>("/sources");
   return data ? <Shell initial={data} /> : status;
@@ -491,7 +501,9 @@ function preferences(batch: string): Scope {
 function Shell({ initial }: { initial: Sources }) {
   const [sources, replace] = useState(initial);
   const generated = initial.history.some((b) => b.id === INDIA);
-  const [page, setPage] = useState(generated ? "Overview" : "Deal Autopsy"),
+  const [page, setPage] = useState<string>(
+      __DEMO__ ? publicRoute() : generated ? "Overview" : "Deal Autopsy",
+    ),
     [batch, setBatch] = useState(generated ? INDIA : ""),
     [id, choose] = useState(""),
     [cut, setCut] = useState(""),
@@ -557,6 +569,7 @@ function Shell({ initial }: { initial: Sources }) {
       return;
     dismiss();
     setPage(p);
+    if (__DEMO__) history.replaceState(null, "", anchor(p));
     tell("");
     window.scrollTo(0, 0);
     palette.current?.close();
@@ -590,17 +603,26 @@ function Shell({ initial }: { initial: Sources }) {
   const scopePage = !["Data Sources", "Model Lab", "AI Provider"].includes(
     page,
   );
-  const allowed = nav
-    .filter(
-      ([name]) => !__DEMO__ || !["AI Provider", "Data Sources"].includes(name),
-    )
-    .filter(
-      ([v]) =>
-        !cut ||
-        (page === "Deal Autopsy"
-          ? v === "Deal Autopsy"
-          : !["Model Lab", "Data Sources", "AI Provider"].includes(v)),
-    );
+  useEffect(() => {
+    if (!__DEMO__) return;
+    function navigate() {
+      if (cut) {
+        history.replaceState(null, "", anchor(page));
+        return;
+      }
+      setPage(publicRoute());
+      window.scrollTo(0, 0);
+    }
+    window.addEventListener("hashchange", navigate);
+    return () => window.removeEventListener("hashchange", navigate);
+  }, [page, cut]);
+  const allowed = destinations.filter(
+    ([v]) =>
+      !cut ||
+      (page === "Deal Autopsy"
+        ? v === "Deal Autopsy"
+        : !["Model Lab", "Data Sources", "AI Provider"].includes(v)),
+  );
   return (
     <div className={"shell " + (mini ? "mini" : "")}>
       <nav>

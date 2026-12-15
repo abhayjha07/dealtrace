@@ -89,7 +89,13 @@ with sync_playwright() as pw:
             click("19 Jan · 09:00")
             expect(p.locator("article")).to_have_count(4)
             expect(p.locator(".metrics")).to_contain_text("lost", ignore_case=True)
+            click("Return to latest")
+            p.get_by_label("Dataset").select_option(label="India · Generated")
+            p.goto(url+"#forecast")
+            p.locator(".heroBand").wait_for()
             p.reload()
+            p.locator(".heroBand").wait_for()
+            nav("Overview")
             p.locator(".kpis").wait_for()
             assert not errors, errors
         finally:

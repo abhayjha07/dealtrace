@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="312" viewBox="0 0 1280 312" role="img" aria-labelledby="title desc">
+<title id="title">DealTrace</title>
+<desc id="desc">Revenue intelligence and historical deal analysis. A timeline marks when evidence became available.</desc>
+<defs>
+ <linearGradient id="area" x2="0" y2="1"><stop stop-color="#fa7042" stop-opacity=".22"/><stop offset="1" stop-color="#fa7042" stop-opacity="0"/></linearGradient>
+ <path id="trend" d="M756 220 L796 195 836 205 876 143 916 161 956 107 996 132 1036 86"/>
+</defs>
+<rect width="1280" height="312" rx="15" fill="#102136"/>
+<g font-family="Arial, Helvetica, sans-serif">
+ <g transform="translate(60 83) scale(2.22)">
+  <path fill="#ff6037" d="M3 3h14a15 15 0 0 1 0 30H3l7-9h7a6 6 0 0 0 0-12H3z"/>
+  <path fill="white" d="M3 15h16l-5 6H3z"/>
+ </g>
+ <text x="160" y="151" fill="#fff" font-size="82" letter-spacing="-3" font-weight="700">DealTrace</text>
+ <text x="66" y="219" fill="#c8d7e8" font-size="28">Revenue intelligence and historical deal analysis</text>
+ <path d="M752 68H1220M752 126H1220M752 184H1220M752 242H1220" stroke="#29415b"/>
+ <path d="M756 220L796 195 836 205 876 143 916 161 956 107 996 132 1036 86V242H756Z" fill="url(#area)"/>
+ <use href="#trend" stroke="#ff7548" stroke-width="4" stroke-linejoin="round" fill="none"/>
+ <path d="M1036 86L1076 129 1116 110 1156 158 1196 96" fill="none" stroke="#647f9e" stroke-width="3" stroke-dasharray="6 8"/>
+ <path d="M1036 48V242" stroke="#b2ccdf" stroke-dasharray="4 6"/>
+ <circle cx="1036" cy="86" r="8" fill="#ff6037" stroke="#fff" stroke-width="3"/>
+ <text x="1036" y="270" text-anchor="middle" fill="#c8d7e8" font-size="14" letter-spacing="3">AS OF</text>
+</g></svg>
