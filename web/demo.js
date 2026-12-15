@@ -218,6 +218,7 @@ function stats(a, label) {
     known: closed.length,
     wins: wonCount,
     revenue: wonCount === 0 ? 0 : won.length ? sum(won) : null,
+    closed_value:closed.some(r=>r.amount!=null)?sum(closed.map(r=>Number(r.amount))):null,
     pipeline: values.length ? sum(values) : null,
     active:
       pending.length === 0

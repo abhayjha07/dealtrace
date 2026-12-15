@@ -598,3 +598,23 @@ def test_report_currency():
 
     assert money(136156729.78) == "INR 13,61,56,729.78"
     assert money(None) == "Unavailable"
+
+
+def test_guided_question_stays_local(client, monkeypatch):
+    from app import questions
+
+    batch = client.post("/demo").json()["batch_id"]
+    monkeypatch.setenv("ANALYST_MODEL", "unused")
+    monkeypatch.setenv("ANALYST_KEY", "unused")
+    monkeypatch.setattr(
+        questions.httpx, "post", lambda *a, **kw: pytest.fail("External request")
+    )
+    result = client.post(
+        "/ask",
+        json={
+            "local_only": True,
+            "question": "Inactive for 21 days",
+            "filters": {"batch": batch, "as_of": "2026-02-02T00:00:00Z"},
+        },
+    )
+    assert result.json()["rows"][0]["id"] == "D103"

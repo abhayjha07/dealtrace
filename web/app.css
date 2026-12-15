@@ -1535,3 +1535,18 @@ dialog.slide-drawer.wide-drawer {
     scroll-behavior: auto !important;
   }
 }
+.analyst-card .pill {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  max-width: 100%;
+  height: auto;
+}
+.analyst-card .row-inline,
+.analyst-card .row-between {
+  min-width: 0;
+  max-width: 100%;
+}
+.analyst-card .table-wrap {
+  min-width: 0;
+  max-width: 100%;
+}

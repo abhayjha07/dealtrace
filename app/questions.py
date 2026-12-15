@@ -11,6 +11,7 @@ import httpx
 from fastapi import HTTPException
 from pydantic import BaseModel, Field
 
+from .currency import inr
 from .metrics import Filters, measure
 
 
@@ -104,7 +105,7 @@ def respond(conn, f, tool, mode, question=""):
                 {
                     "field": "forecast",
                     "value": r["month"],
-                    "fact": f"{r['month']} · ₹{r['expected']:,.0f} estimate. Pipeline ₹{r['pipeline']:,.0f} × {r['weight']:.2%} contributes ₹{r['weighted'] / 2:,.0f}. The three-month average contributes ₹{r['moving'] / 2:,.0f}.",
+                    "fact": f"{r['month']} · {inr(r['expected'])} estimate. Pipeline {inr(r['pipeline'])} × {r['weight']:.2%} contributes {inr(r['weighted'] / 2)}. The three-month average contributes {inr(r['moving'] / 2)}.",
                 }
             )
             note = (
@@ -169,7 +170,7 @@ def respond(conn, f, tool, mode, question=""):
         note = f"Top {len(matches)} opportunities by observed INR amount within current scope."
         for r in matches:
             amt = (
-                f"₹{r['amount']:,.0f}"
+                f"{inr(r['amount'])}"
                 if r["amount"] is not None
                 else "Amount unavailable"
             )
@@ -191,20 +192,20 @@ def respond(conn, f, tool, mode, question=""):
                 "field": "outcome",
                 "value": "open",
                 "metric": float(t["active"] or 0),
-                "fact": f"Open pipeline · ₹{t['active'] or 0:,.0f} across {t['n'] - t['known']} unresolved deals",
+                "fact": f"Open pipeline · {inr(t['active'])} across {t['n'] - t['known']} unresolved deals",
             },
             {
                 "field": "outcome",
                 "value": "won",
                 "metric": float(t["revenue"] or 0),
-                "fact": f"Closed won revenue · ₹{t['revenue'] or 0:,.0f} ({t['wins']} wins / {t['known']} closures"
+                "fact": f"Closed won revenue · {inr(t['revenue'])} ({t['wins']} wins / {t['known']} closures"
                 + (f", {win_rate:.1%} win rate)" if win_rate is not None else ")"),
             },
             {
                 "field": "stalled",
                 "value": "true",
                 "metric": float(t["stalled"]),
-                "fact": f"Stalled deals (14d+ idle) · {t['stalled']} unresolved opportunities requiring attention",
+                "fact": f"Stalled deals ({f.days}d+ idle) · {t['stalled']} unresolved opportunities requiring attention",
             },
         ]
         note = f"Snapshot across {t['n']:,} observed opportunities through {f.as_of.astimezone(UTC).strftime('%Y-%m-%d %H:%M UTC')}."
@@ -276,10 +277,10 @@ def respond(conn, f, tool, mode, question=""):
                 stat = f"{r['n']} documented losses"
             elif key == "stage":
                 metric_val = float(r["active"] or r["pipeline"] or 0)
-                stat = f"{r['n']} deals · ₹{r['active'] or 0:,.0f} open / ₹{r['pipeline'] or 0:,.0f} total"
+                stat = f"{r['n']} deals · {inr(r['active'])} open / {inr(r['pipeline'])} total"
             else:
                 metric_val = float(r["revenue"] or 0)
-                stat = f"{r['n']} opened · {r['known']} since closed · {r['wins']} wins · ₹{r['revenue'] or 0:,.0f} observed won value"
+                stat = f"{r['n']} opened · {r['known']} since closed · {r['wins']} wins · {inr(r['revenue'])} observed won value"
             rows.append(
                 {
                     "field": key,
@@ -412,7 +413,7 @@ def pipeline_changes(conn, f):
     after = active(f.as_of)
 
     def describe(a):
-        return f"{len(a)} open, ₹{sum(n or 0 for n, _ in a.values()):,.0f} known value"
+        return f"{len(a)} open, {inr(sum(n or 0 for n, _ in a.values()))} known value"
 
     def label(a):
         if a is None:
@@ -421,7 +422,7 @@ def pipeline_changes(conn, f):
         return (
             (stage or "unknown stage")
             + " · "
-            + (f"₹{amount:,.0f}" if amount is not None else "unknown value")
+            + (f"{inr(amount)}" if amount is not None else "unknown value")
         )
 
     changes = sorted(

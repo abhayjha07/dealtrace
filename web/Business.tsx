@@ -187,6 +187,7 @@ type Group = {
   n: number;
   known: number;
   wins: number;
+  closed_value: number | null;
   active: number | null;
   pipeline: number | null;
   revenue: number | null;
@@ -460,20 +461,15 @@ export function Business({
   // Stage distribution computation for Overview
   const stageRows = useMemo(() => {
     const raw = (data?.stage ?? []).filter((g) => g.label !== "Unknown");
-    const openStages = raw.filter(
-      (g) => !g.label.toLowerCase().startsWith("closed"),
-    );
-    const closedStages = raw.filter((g) =>
-      g.label.toLowerCase().startsWith("closed"),
-    );
-    const chosen =
-      mixPop === "open"
-        ? openStages.length
-          ? openStages
-          : raw
-        : mixPop === "closed"
-          ? closedStages
-          : raw;
+    const chosen = raw
+      .map((g) =>
+        mixPop === "open"
+          ? { ...g, n: g.n - g.known, pipeline: g.active }
+          : mixPop === "closed"
+            ? { ...g, n: g.known, pipeline: g.closed_value }
+            : g,
+      )
+      .filter((g) => g.n > 0);
     const sorted = [...chosen].sort((a, b) => {
       const av = mixMetric === "count" ? a.n : Number(a.pipeline ?? 0);
       const bv = mixMetric === "count" ? b.n : Number(b.pipeline ?? 0);
@@ -1317,7 +1313,17 @@ export function Business({
                             type="button"
                             key={g.label}
                             className="stage-row"
-                            onClick={() => filterAndDrill("stage", g.label)}
+                            onClick={() => {
+                              const next = {
+                                ...scope,
+                                stage: g.label,
+                                page: 1,
+                              };
+                              if (mixPop !== "all" && !scope.outcome)
+                                Object.assign(next, { outcome: mixPop });
+                              update(next);
+                              go("Opportunities");
+                            }}
                           >
                             <span
                               style={{

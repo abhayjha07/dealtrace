@@ -525,6 +525,16 @@ function Shell({ initial }: { initial: Sources }) {
   const currentNavDef = NAV_ITEMS.find((n) => n.name === page);
   const scopePage = !currentNavDef?.latestOnly;
   const blockedByHistorical = Boolean(cut && currentNavDef?.latestOnly);
+  if (
+    cut &&
+    (!/(Z|[+-]\d{2}:\d{2})$/i.test(cut) || !Number.isFinite(Date.parse(cut)))
+  )
+    return (
+      <div className="card" role="alert">
+        Invalid historical cutoff. Use a timestamp with a time zone.{" "}
+        <button onClick={() => change("")}>Return to latest</button>
+      </div>
+    );
 
   return (
     <div className={"app-shell " + (mini ? "collapsed" : "")}>
@@ -621,7 +631,10 @@ function Shell({ initial }: { initial: Sources }) {
           </div>
           {__DEMO__ && (
             <span className="muted sidebar-foot-text" style={{ fontSize: 11 }}>
-              10,004 fictional opportunities
+              {fixtures
+                .reduce((n, h) => n + h.deals, 0)
+                .toLocaleString("en-IN")}{" "}
+              fictional opportunities
             </span>
           )}
         </div>

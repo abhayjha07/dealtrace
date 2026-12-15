@@ -123,7 +123,7 @@ def statement(f, records=False):
         count(*) filter(where outcome='won') wins,count(closed) known,
         count(*) filter(where outcome is null and idle>=:days) stalled,
         count(*) filter(where missing) missing,
-        max(touched) latest,sum(amount) pipeline,case when count(*) filter(where outcome is null)=0 then 0 else sum(amount) filter(where outcome is null) end active,
+        max(touched) latest,sum(amount) pipeline,sum(amount) filter(where outcome is not null) closed_value,case when count(*) filter(where outcome is null)=0 then 0 else sum(amount) filter(where outcome is null) end active,
         case when count(*) filter(where outcome='won')=0 then 0 else sum(amount) filter(where outcome='won') end revenue,
         max(amount) filter(where outcome='won') biggest,
         avg(amount) average,percentile_cont(.5) within group(order by amount) median,

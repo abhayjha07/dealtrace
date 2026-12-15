@@ -238,7 +238,21 @@ export default function Guide({ mode, jump, exit }: Props) {
     const resize = new ResizeObserver(position);
     const find = () => {
       const el = host.querySelector<HTMLElement>(step.target);
-      if (!el?.offsetWidth || el === target) return;
+      if (!el?.offsetWidth) return;
+      if (step.page === "Analytics") changeTable(!!el.querySelector("table"));
+      if (el === target) return;
+      // Keep the highlighted workspace interactive without exposing unrelated controls.
+      let node: HTMLElement = el;
+      while (node.parentElement && node !== host) {
+        for (const other of node.parentElement.children)
+          if (other instanceof HTMLElement) other.inert = other !== node;
+        node = node.parentElement;
+      }
+      if (step.target === ".timeline-studio")
+        el.querySelectorAll("button,input").forEach((e) =>
+          e.setAttribute("disabled", ""),
+        );
+
       target = el;
       el.classList.add("spotlight");
       resize.observe(el);
@@ -283,6 +297,8 @@ export default function Guide({ mode, jump, exit }: Props) {
       <div
         className="guide-layout"
         onKeyDown={(e) => {
+          if ((e.target as HTMLElement).matches("input,select,textarea"))
+            return;
           if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
             e.preventDefault();
             move(e.key === "ArrowRight" ? 1 : -1);
@@ -301,7 +317,7 @@ export default function Guide({ mode, jump, exit }: Props) {
               tabIndex={0}
               aria-label="Guided workspace"
             >
-              <div className="guide-content" key={index} inert>
+              <div className="guide-content" key={index}>
                 {step.at ? (
                   <Case step={step} />
                 ) : page === "Forecast" || page === "Scenarios" ? (
@@ -312,15 +328,15 @@ export default function Guide({ mode, jump, exit }: Props) {
                     scenario={page === "Scenarios"}
                     uplift={uplift ? 12 : 0}
                     key={String(uplift)}
-                    inspect={noop}
+                    inspect={(id) => jump(autopsy, id)}
                   />
                 ) : page === "Analyst" ? (
                   <Assistant
                     guided
                     body={JSON.stringify({ batch: INDIA, as_of: today })}
-                    inspect={noop}
+                    inspect={(id) => jump(autopsy, id)}
                     drill={noop}
-                    go={noop}
+                    go={jump}
                   />
                 ) : (
                   <Business
@@ -328,8 +344,8 @@ export default function Guide({ mode, jump, exit }: Props) {
                     batch={INDIA}
                     scope={page === "Opportunities" ? { q: "IN00003" } : {}}
                     update={noop}
-                    inspect={noop}
-                    go={noop}
+                    inspect={(id) => jump(autopsy, id)}
+                    go={jump}
                     at={today}
                     historical
                   />
@@ -378,7 +394,6 @@ export default function Guide({ mode, jump, exit }: Props) {
                               ".spotlight button[aria-pressed]",
                             )
                             ?.click();
-                          changeTable(!table);
                         }}
                       >
                         {table ? "Show chart" : "Show counts"}

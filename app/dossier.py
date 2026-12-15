@@ -21,6 +21,7 @@ from reportlab.platypus import (
     TableStyle,
 )
 
+from .currency import money
 from .history import DEMO, INDIA
 
 for face, suffix in [("Body", ""), ("Bold", "Bd")]:
@@ -37,18 +38,6 @@ RED = "#cb4c29"
 
 def stamp(t):
     return t.astimezone(UTC).strftime("%d %b %Y %H:%M:%S UTC")
-
-
-def money(n):
-    if n is None:
-        return "Unavailable"
-    whole, decimal = f"{abs(float(n)):.2f}".split(".")
-    groups = [whole[-3:]]
-    prefix = whole[:-3]
-    while prefix:
-        groups.insert(0, prefix[-2:])
-        prefix = prefix[:-2]
-    return "INR " + ("-" if float(n) < 0 else "") + ",".join(groups) + "." + decimal
 
 
 def text(value, size=10, color=INK, bold=False, keep=False):
@@ -289,8 +278,8 @@ def outlook(ledger, cutoff):
             values.append(
                 [
                     "Equal blend" if name == "expected" else name.title(),
-                    money(m["mae"]),
-                    money(m["rmse"]),
+                    money(m["mae"]).removeprefix("INR "),
+                    money(m["rmse"]).removeprefix("INR "),
                     f"{m['wape']:.2%}" if m["wape"] is not None else "—",
                 ]
             )

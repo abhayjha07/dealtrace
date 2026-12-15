@@ -77,6 +77,25 @@ export function Modal({
       ref={ref}
       aria-label={label}
       className={"help-dialog " + styleName}
+      onKeyDown={(e) => {
+        if (e.key !== "Tab") return;
+        const items = Array.from(
+          e.currentTarget.querySelectorAll<HTMLElement>(
+            "button:enabled,a[href],input:enabled,select:enabled,summary,[tabindex='0']",
+          ),
+        ).filter((el) => !el.closest("[inert]") && el.getClientRects().length);
+        const first = items[0],
+          last = items.at(-1);
+        if (
+          first &&
+          last &&
+          ((e.shiftKey && e.target === first) ||
+            (!e.shiftKey && e.target === last))
+        ) {
+          e.preventDefault();
+          (e.shiftKey ? last : first).focus();
+        }
+      }}
       onCancel={(e) => {
         e.preventDefault();
         close();

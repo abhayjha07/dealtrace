@@ -74,7 +74,9 @@ export function shortDateUTC(iso: string): string {
 export function shortDateTimeUTC(iso: string): string {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return iso;
-  return d.toISOString().slice(0, 19).replace("T", " ") + " UTC";
+  const parts = d.toISOString().split("T");
+  const time = parts[1].replace(/(:00)?\.000Z$/, "").replace("Z", "");
+  return parts[0] + " · " + time + " UTC";
 }
 
 export function computePriorityReasons(
