@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Bookmark, Trash2 } from "lucide-react";
 import { read, save, type Named } from "./assumptions";
+
 export function Saved<T>({
   storage,
   value,
@@ -12,21 +13,24 @@ export function Saved<T>({
   apply: (v: T) => void;
   onChange?: (s: Named<T>[]) => void;
 }) {
-  const [list, set] = useState(() => read<T>(storage)),
-    [name, input] = useState(""),
-    [show, toggle] = useState(false),
-    [selected, pick] = useState("");
+  const [list, set] = useState(() => read<T>(storage));
+  const [name, input] = useState("");
+  const [show, toggle] = useState(false);
+  const [selected, pick] = useState("");
+
   function persist(rows: Named<T>[]) {
     localStorage.setItem(storage, JSON.stringify(rows));
     set(rows);
     onChange?.(rows);
   }
+
   return (
-    <div className="tools">
+    <div className="row-inline">
       {list.length > 0 && (
         <>
           <select
             aria-label="Saved views"
+            className="select-compact"
             value={selected}
             onChange={(e) => {
               pick(e.target.value);
@@ -34,14 +38,16 @@ export function Saved<T>({
               if (s) apply(s.value);
             }}
           >
-            <option value="">Saved ({list.length})</option>
+            <option value="">Saved views ({list.length})</option>
             {list.map((v) => (
               <option key={v.name}>{v.name}</option>
             ))}
           </select>
           {selected && (
             <button
+              type="button"
               title="Remove saved view"
+              aria-label="Remove saved view"
               onClick={() => {
                 persist(list.filter((x) => x.name !== selected));
                 pick("");
@@ -54,7 +60,7 @@ export function Saved<T>({
       )}
       {show ? (
         <form
-          className="tools"
+          className="row-inline"
           onSubmit={(e) => {
             e.preventDefault();
             persist(save(list, name, value));
@@ -71,7 +77,7 @@ export function Saved<T>({
             value={name}
             onChange={(e) => input(e.target.value)}
           />
-          <button disabled={!name.trim()}>
+          <button type="submit" className="primary" disabled={!name.trim()}>
             {list.some((v) => v.name === name.trim()) ? "Update" : "Save"}
           </button>
           <button type="button" onClick={() => toggle(false)}>
@@ -79,7 +85,7 @@ export function Saved<T>({
           </button>
         </form>
       ) : (
-        <button onClick={() => toggle(true)}>
+        <button type="button" onClick={() => toggle(true)}>
           <Bookmark /> Save view
         </button>
       )}

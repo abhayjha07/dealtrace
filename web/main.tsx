@@ -1,12 +1,12 @@
-import { Inspector } from "./Investigation";
-import Analysis from "./Analysis";
 import {
+  Component,
   lazy,
   Suspense,
   useState,
   useEffect,
   useRef,
   type FormEvent,
+  type ReactNode,
 } from "react";
 import { createRoot } from "react-dom/client";
 import {
@@ -15,7 +15,7 @@ import {
   Sliders,
   Plug,
   ChartSpline,
-  Compass,
+  HelpCircle,
   Sun,
   Moon,
   LayoutDashboard,
@@ -26,35 +26,148 @@ import {
   FolderKanban,
   ScanLine,
   Search,
-  ChevronLeft,
-  ChevronRight,
   Upload,
-  Database,
-  History,
-  Rewind,
-  ArrowRight,
-  Clock3,
   X,
   Download,
-  Filter,
-  MessageSquare,
-  Flag,
-  GitBranch,
-  RefreshCw,
+  Clock3,
+  Menu,
+  RotateCcw,
+  ExternalLink,
+  ArrowRight,
 } from "lucide-react";
 import "@fontsource-variable/inter/index.css";
-import "./style.css";
+import "./tokens.css";
+import "./app.css";
 
+import { api, useData, stamp } from "./api";
 import {
-  api,
-  useData,
-  type Listing,
-  type Timeline,
-  title,
-  day,
-  money,
-  stamp,
-} from "./api";
+  Business,
+  Catalog,
+  INDIA,
+  DEMO,
+  label,
+  type Sources,
+  type Scope,
+} from "./Business";
+
+const DealAutopsy = lazy(() => import("./DealAutopsy"));
+const Lab = lazy(() => import("./Lab").then((m) => ({ default: m.Lab })));
+const Actions = lazy(() => import("./Actions"));
+const Planning = lazy(() => import("./Planning"));
+const Provider = lazy(() => import("./Provider"));
+
+type NavGroup = "Workspace" | "Intelligence" | "Research";
+type NavDef = {
+  name: string;
+  group: NavGroup;
+  icon: typeof LayoutDashboard;
+  latestOnly?: boolean;
+  localOnly?: boolean;
+};
+
+const NAV_ITEMS: NavDef[] = [
+  { name: "Overview", group: "Workspace", icon: LayoutDashboard },
+  { name: "Opportunities", group: "Workspace", icon: Table2 },
+  { name: "Action Center", group: "Workspace", icon: ListChecks },
+  { name: "Deal Autopsy", group: "Intelligence", icon: ScanLine },
+  { name: "Analytics", group: "Intelligence", icon: ChartNoAxesCombined },
+  { name: "Forecast", group: "Intelligence", icon: ChartSpline },
+  { name: "Scenarios", group: "Intelligence", icon: Sliders },
+  { name: "Analyst", group: "Intelligence", icon: BrainCircuit },
+  {
+    name: "Model Lab",
+    group: "Research",
+    icon: FlaskConical,
+    latestOnly: true,
+  },
+  {
+    name: "Data Sources",
+    group: "Research",
+    icon: FolderKanban,
+    latestOnly: true,
+    localOnly: true,
+  },
+  {
+    name: "AI Provider",
+    group: "Research",
+    icon: Plug,
+    latestOnly: true,
+    localOnly: true,
+  },
+];
+
+const DESTINATIONS = NAV_ITEMS.filter((d) => !__DEMO__ || !d.localOnly);
+
+const SLUG = (name: string) => name.toLowerCase().replaceAll(" ", "-");
+
+function parseHash(generated: boolean): {
+  page: string;
+  deal?: string;
+  cut?: string;
+  batch?: string;
+} {
+  const raw = location.hash.replace(/^#/, "");
+  const [slugPart, queryPart] = raw.split("?");
+  const params = new URLSearchParams(queryPart || "");
+  const normalized = slugPart === "ai-analyst" ? "analyst" : slugPart;
+  const matched = DESTINATIONS.find((d) => SLUG(d.name) === normalized)?.name;
+  const defaultPage = __DEMO__
+    ? "Overview"
+    : generated
+      ? "Overview"
+      : "Deal Autopsy";
+  return {
+    page: matched ?? defaultPage,
+    deal: params.get("deal") || undefined,
+    cut: params.get("as_of") || undefined,
+    batch: params.get("batch") || undefined,
+  };
+}
+
+function buildHash(page: string, deal: string, cut: string, batch: string) {
+  const params = new URLSearchParams();
+  if (deal && page === "Deal Autopsy") params.set("deal", deal);
+  if (cut) params.set("as_of", cut);
+  if (batch) params.set("batch", batch);
+  const qs = params.toString();
+  return "#" + SLUG(page) + (qs ? "?" + qs : "");
+}
+
+class WorkspaceErrorBoundary extends Component<
+  { children: ReactNode; onRecover: () => void },
+  { error: Error | null }
+> {
+  state: { error: Error | null } = { error: null };
+
+  static getDerivedStateFromError(error: Error) {
+    return { error };
+  }
+
+  render() {
+    if (this.state.error) {
+      return (
+        <div className="card">
+          <h2>Workspace encountered an unexpected error</h2>
+          <p className="muted" style={{ marginTop: 6, marginBottom: 12 }}>
+            {this.state.error.message}
+          </p>
+          <button
+            type="button"
+            className="primary"
+            onClick={() => {
+              this.setState({ error: null });
+              this.props.onRecover();
+            }}
+          >
+            Recover Overview
+          </button>
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}
+
 function Importer({
   close,
   done,
@@ -66,8 +179,9 @@ function Importer({
   useEffect(() => {
     ref.current?.showModal();
   }, []);
-  const [busy, set] = useState(false),
-    [error, fail] = useState("");
+  const [busy, set] = useState(false);
+  const [error, fail] = useState("");
+
   async function send(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const body = new FormData(e.currentTarget);
@@ -77,24 +191,23 @@ function Importer({
     try {
       const r = await api("/import", { method: "POST", body });
       done(
-        (r.duplicate ? "Already imported" : "Imported") +
-          " · " +
-          r.opportunities +
-          " deals · " +
-          r.events +
-          " events",
+        `${r.duplicate ? "Already imported" : "Imported"} · ${r.opportunities} deals · ${r.events} events`,
         r.batch_id,
       );
-    } catch (e) {
-      fail((e as Error).message);
+    } catch (err) {
+      fail((err as Error).message);
       set(false);
     }
   }
+
   return (
     <dialog ref={ref} onCancel={(e) => (busy ? e.preventDefault() : close())}>
-      <form onSubmit={send}>
-        <div className="row">
-          <h2>Import CRM data</h2>
+      <form
+        onSubmit={send}
+        style={{ display: "flex", flexDirection: "column", gap: 12 }}
+      >
+        <div className="drawer-header" style={{ marginBottom: 4 }}>
+          <h2>Import CRM Data</h2>
           <button
             type="button"
             disabled={busy}
@@ -104,392 +217,49 @@ function Importer({
             <X />
           </button>
         </div>
-        <p>
-          UTF-8 CSV with headers. Use unique IDs and plain INR amounts. All rows
-          are checked before saving.
+        <p className="muted">
+          UTF-8 CSV with headers, unique IDs, and plain INR amounts. Validation
+          is atomic across both files.
         </p>
         {["opportunities", "events"].map((file, i) => (
-          <section key={file}>
-            <label>
-              {file}.csv {i ? "(optional)" : "(required)"}
+          <section
+            key={file}
+            className="card"
+            style={{ padding: 12, background: "var(--surface-subtle)" }}
+          >
+            <label style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+              <strong>
+                {file}.csv {i ? "(optional)" : "(required)"}
+              </strong>
               <input type="file" accept=".csv" name={file} required={!i} />
             </label>
-            <p>
+            <p className="muted" style={{ fontSize: 12, marginTop: 6 }}>
               {i
-                ? "id, opportunity_id, occurred_at, recorded_at, kind, detail. Match opportunity IDs and use zoned ISO times. Include name, amount_inr and stage when observed."
-                : "id, name, amount_inr, stage, outcome (open, won or lost)."}
+                ? "id, opportunity_id, occurred_at, recorded_at, kind, detail (plus optional name, amount_inr, stage)."
+                : "id, name, amount_inr, stage, outcome (open, won, or lost)."}
             </p>
-            <a download href={"/api/samples/" + file + ".csv"}>
+            <a
+              download
+              href={"/api/samples/" + file + ".csv"}
+              style={{ marginTop: 6, fontSize: 12.5 }}
+            >
               <Download /> Download fictional sample
             </a>
           </section>
         ))}
-        <p>
-          Without events, deals appear only in the latest pipeline. Rewind and
-          comparisons need recorded history. Existing IDs cannot be updated.
-        </p>
-        {error && <p role="alert">{error}</p>}
-        <button className="primary" disabled={busy}>
+        {error && (
+          <div className="alert-banner" role="alert">
+            {error}
+          </div>
+        )}
+        <button type="submit" className="primary" disabled={busy}>
           {busy ? "Uploading and validating…" : "Import files"}
         </button>
       </form>
     </dialog>
   );
 }
-type Choose = (id: string) => void;
-function Pipeline({
-  batch,
-  cut,
-  id,
-  choose,
-  load,
-}: {
-  cut: string;
-  batch: string;
-  id: string;
-  choose: Choose;
-  load: () => void;
-}) {
-  const [q, search] = useState(""),
-    [stage, filter] = useState(""),
-    [page, go] = useState(1);
-  const { data, status } = useData<Listing>(
-    "/opportunities?" +
-      new URLSearchParams({
-        q,
-        batch,
-        stage,
-        page: String(page),
-        size: "6",
-        ...(cut ? { as_of: cut } : {}),
-      }),
-  );
-  useEffect(() => {
-    if (!id && data?.items.length) choose(data.items[0].id);
-  }, [data, id]);
-  return (
-    <aside>
-      <div className="row">
-        <h2>Pipeline {data && <small>{data.total}</small>}</h2>
-      </div>
-      <p>{cut ? stamp(cut) : "Latest CRM values"}</p>
-      <label className="control">
-        <Search />
-        <input
-          aria-label="Search deals"
-          placeholder="Search deals…"
-          value={q}
-          onChange={(e) => {
-            search(e.target.value);
-            go(1);
-          }}
-        />
-      </label>
-      <label className="control">
-        <Filter />
-        <select
-          aria-label="Filter stage"
-          value={stage}
-          onChange={(e) => {
-            filter(e.target.value);
-            go(1);
-          }}
-        >
-          <option value="">All stages</option>
-          {data?.stages.map((s) => (
-            <option key={s}>{s}</option>
-          ))}
-        </select>
-      </label>
-      {!data ? (
-        status
-      ) : (
-        <>
-          {data.items.map((d) => (
-            <button
-              className="deal"
-              key={d.id}
-              aria-pressed={id === d.id}
-              onClick={() => choose(d.id)}
-            >
-              <span className="row">
-                <b>{title(d.name, d.is_demo) || d.id}</b>
-                {d.is_demo && <small>Demo</small>}
-              </span>
-              <span className="row">
-                <span>{money(d.amount_inr)}</span>
-                <span className={"badge " + d.outcome}>
-                  {d.stage || "Unavailable"}
-                </span>
-              </span>
-            </button>
-          ))}
-          {!data.items.length && (
-            <p>
-              {cut
-                ? "No matching evidence at this cutoff."
-                : "No matching deals."}
-            </p>
-          )}
-          <div className="row pages">
-            <button
-              aria-label="Previous page"
-              disabled={page === 1}
-              onClick={() => go(page - 1)}
-            >
-              <ChevronLeft />
-            </button>
-            Page {page} of {Math.max(1, Math.ceil(data.total / 6))}
-            <button
-              aria-label="Next page"
-              disabled={page * 6 >= data.total}
-              onClick={() => go(page + 1)}
-            >
-              <ChevronRight />
-            </button>
-          </div>
-        </>
-      )}
-      {!cut && (
-        <button className="load" onClick={load}>
-          <Database /> Load demo
-        </button>
-      )}
-    </aside>
-  );
-}
 
-function Review({
-  id,
-  cut,
-  at,
-  change,
-  generated,
-}: {
-  id: string;
-  cut: string;
-  at: string;
-  change: Choose;
-  generated: boolean;
-}) {
-  const { data, status } = useData<Timeline>(
-    "/opportunities/" + id + "/timeline?as_of=" + encodeURIComponent(at),
-  );
-  const [selected, select] = useState("");
-  function jump(key: string) {
-    select(key);
-    const el = document.getElementById("source-" + key);
-    el?.focus({ preventScroll: true });
-    el?.scrollIntoView({ block: "center" });
-  }
-  const state = data?.state;
-  return (
-    <>
-      <main id="review">
-        <div className="row">
-          <span className="kicker">Deal Autopsy　/　{id}</span>
-          {data?.is_demo && (
-            <small>
-              {generated ? "Generated · Fictional" : "Fictional demo"}
-            </small>
-          )}
-        </div>
-        <h1>
-          {data
-            ? title(state?.name ?? null, data.is_demo) || "Name unavailable"
-            : "Loading deal…"}
-        </h1>
-        <section className="rewind">
-          <div className="row">
-            <h2>
-              <History /> Deal rewind
-            </h2>
-            <button disabled={!cut} onClick={() => change("")}>
-              <RefreshCw /> {cut ? "Return to latest" : "Latest"}
-            </button>
-          </div>
-          <p>
-            {cut
-              ? "Historical review · Only evidence recorded by this time"
-              : "Retrospective review · All evidence through now"}
-          </p>
-          <form
-            className="time"
-            onSubmit={(e) => {
-              e.preventDefault();
-              const v = String(new FormData(e.currentTarget).get("time"));
-              change(new Date(v + "Z").toISOString());
-            }}
-          >
-            <input
-              aria-label="Cutoff UTC"
-              name="time"
-              type="datetime-local"
-              required
-              step="1"
-              defaultValue={new Date(at).toISOString().slice(0, 19)}
-            />{" "}
-            UTC{" "}
-            <button className="primary">
-              <Rewind /> Rewind
-            </button>
-          </form>
-          {!!data?.events.length && (
-            <div className="rail">
-              {[...data.events]
-                .sort(
-                  (a, b) =>
-                    Date.parse(a.recorded_at) - Date.parse(b.recorded_at),
-                )
-                .map((e) => (
-                  <button
-                    title={"Rewind to " + stamp(e.recorded_at)}
-                    key={e.id}
-                    onClick={() => change(e.recorded_at)}
-                  >
-                    <i />
-                    {day(e.recorded_at)}
-                  </button>
-                ))}
-            </div>
-          )}
-          {data?.is_demo && id === "D101" && (
-            <div className="presets">
-              Try{" "}
-              <button onClick={() => change("2026-01-10T00:00:00Z")}>
-                10 Jan 2026
-              </button>
-              <ArrowRight />
-              <button onClick={() => change("2026-01-19T09:00:00Z")}>
-                19 Jan · 09:00
-              </button>
-            </div>
-          )}
-          {data && (
-            <Inspector
-              id={id}
-              selected={selected}
-              data={data}
-              at={at}
-              change={change}
-            />
-          )}
-        </section>
-        {!data ? (
-          status
-        ) : (
-          <>
-            <div className="snapshot">
-              <Clock3 />
-              {cut ? "As of " : "Latest · "}
-              {stamp(at)}
-            </div>
-            <div className="metrics">
-              {(["amount_inr", "stage", "outcome"] as const).map((k, i) => (
-                <div key={k}>
-                  {["Amount", "Stage", "Outcome"][i]}
-                  <strong>
-                    {i === 0
-                      ? money(data.state.amount_inr)
-                      : data.state[k] || "Unavailable"}
-                  </strong>
-                  {data.supporting_event_ids[k] && (
-                    <button
-                      className="cite"
-                      onClick={() => jump(data.supporting_event_ids[k])}
-                    >
-                      {data.supporting_event_ids[k]}
-                    </button>
-                  )}
-                </div>
-              ))}
-            </div>
-            <h2>
-              Evidence timeline <small>{data.events.length}</small>
-            </h2>
-            {!data.events.length && (
-              <p>
-                No recorded evidence at this cutoff. Snapshot fields are
-                unavailable.
-              </p>
-            )}
-            {data.events.map((e) => (
-              <article
-                tabIndex={-1}
-                key={e.id}
-                id={"source-" + e.id}
-                className={selected === e.id ? "selected" : ""}
-              >
-                <span className="icon">
-                  {e.kind === "activity" ? (
-                    <MessageSquare />
-                  ) : e.kind === "stage" ? (
-                    <GitBranch />
-                  ) : (
-                    <Flag />
-                  )}
-                </span>
-                <div>
-                  <div className="kicker">
-                    {e.id} · {e.kind} · {stamp(e.occurred_at)}
-                  </div>
-                  <b>{e.detail}</b>
-                  <p>
-                    Recorded {stamp(e.recorded_at)}
-                    {e.stage ? " · " + e.stage : ""}
-                    {e.amount_inr ? " · " + money(e.amount_inr) : ""}
-                  </p>
-                </div>
-              </article>
-            ))}
-          </>
-        )}
-      </main>
-      {data && <Analysis own={data} id={id} at={at} jump={jump} />}
-    </>
-  );
-}
-import {
-  Business,
-  Catalog,
-  INDIA,
-  DEMO,
-  label,
-  type Sources,
-  type Scope,
-} from "./Business";
-const Lab = lazy(() => import("./Lab").then((m) => ({ default: m.Lab })));
-const Actions = lazy(() => import("./Actions"));
-const Planning = lazy(() => import("./Planning"));
-const Provider = lazy(() => import("./Provider"));
-import "./shell.css";
-const nav = [
-  ["Overview", LayoutDashboard],
-  ["Action Center", ListChecks],
-  ["Opportunities", Table2],
-  ["Deal Autopsy", ScanLine],
-  ["Analytics", ChartNoAxesCombined],
-  ["Forecast", ChartSpline],
-  ["Scenarios", Sliders],
-  ["AI Analyst", BrainCircuit],
-  ["Model Lab", FlaskConical],
-  ["Data Sources", FolderKanban],
-  ["AI Provider", Plug],
-] as const;
-const destinations = nav.filter(
-  ([name]) => !__DEMO__ || !["AI Provider", "Data Sources"].includes(name),
-);
-const anchor = (page: string) => "#" + page.toLowerCase().replaceAll(" ", "-");
-function publicRoute() {
-  return (
-    destinations.find(([name]) => anchor(name) === location.hash)?.[0] ??
-    "Overview"
-  );
-}
-function App() {
-  const { data, status } = useData<Sources>("/sources");
-  return data ? <Shell initial={data} /> : status;
-}
 function preferences(batch: string): Scope {
   try {
     const v = JSON.parse(localStorage.getItem("filters-" + batch) || "{}");
@@ -498,92 +268,192 @@ function preferences(batch: string): Scope {
     return {};
   }
 }
+
+function BrandMark() {
+  return (
+    <svg className="brand-mark" viewBox="0 0 40 40" aria-label="DealTrace mark">
+      <rect width="40" height="40" fill="var(--accent-strong)" rx="9" />
+      <path
+        fill="#ffffff"
+        d="M10 10h10a10 10 0 0 1 0 20H10l5-6h5a4 4 0 0 0 0-8H10z"
+      />
+      <path fill="#c7d2fe" d="M10 17h12l-4 6H10z" />
+    </svg>
+  );
+}
+
+function App() {
+  const { data, status } = useData<Sources>("/sources");
+  return data ? (
+    <Shell initial={data} />
+  ) : (
+    <div style={{ padding: 40, textAlign: "center" }}>{status}</div>
+  );
+}
+
 function Shell({ initial }: { initial: Sources }) {
   const [sources, replace] = useState(initial);
   const generated = initial.history.some((b) => b.id === INDIA);
-  const [page, setPage] = useState<string>(
-      __DEMO__ ? publicRoute() : generated ? "Overview" : "Deal Autopsy",
-    ),
-    [batch, setBatch] = useState(generated ? INDIA : ""),
-    [id, choose] = useState(""),
-    [cut, setCut] = useState(""),
-    [now, refresh] = useState(
-      __DEMO__ ? "2026-12-15T00:00:00Z" : new Date().toISOString(),
-    ),
-    [modal, open] = useState(false),
-    [notice, tell] = useState(""),
-    [busy, set] = useState(false);
-  const [dark, theme] = useState(localStorage.theme === "dark"),
-    [mini, collapse] = useState(localStorage.sidebar === "mini"),
-    [query, search] = useState("");
+  const boot = parseHash(generated);
+
+  const [page, setPage] = useState<string>(boot.page);
+  const [batch, setBatch] = useState<string>(
+    boot.batch && initial.history.some((h) => h.id === boot.batch)
+      ? boot.batch
+      : generated
+        ? INDIA
+        : "",
+  );
+  const [id, choose] = useState<string>(boot.deal ?? "");
+  const [cut, setCut] = useState<string>(boot.cut ?? "");
+  const [now, refresh] = useState<string>(
+    __DEMO__ ? "2026-12-15T00:00:00Z" : new Date().toISOString(),
+  );
+  const [modal, open] = useState(false);
+  const [notice, tell] = useState("");
+  const [busy, set] = useState(false);
+
+  const [dark, theme] = useState(() => localStorage.theme === "dark");
+  const [mini, collapse] = useState(() => localStorage.sidebar === "mini");
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const [cutoffOpen, setCutoffOpen] = useState(false);
+  const [helpOpen, setHelpOpen] = useState(false);
+  const [query, search] = useState("");
   const [scope, setScope] = useState<Scope>(() => preferences(batch));
-  const [tour, guide] = useState(generated && !localStorage.tour);
-  function dismiss() {
-    localStorage.tour = "seen";
-    guide(false);
-  }
   const palette = useRef<HTMLDialogElement>(null);
-  function command() {
-    search("");
-    palette.current?.showModal();
+
+  const source = generated ? batch : batch || sources.history[0]?.id || DEMO;
+
+  // Sync theme to document & theme-color meta
+  useEffect(() => {
+    document.documentElement.dataset.theme = dark ? "dark" : "light";
+    localStorage.theme = dark ? "dark" : "light";
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.setAttribute("content", dark ? "#0b0d12" : "#f7f7f5");
+  }, [dark]);
+
+  // Sync URL hash with Browser History API (pushState + popstate/hashchange)
+  function syncHistory(
+    nextPage: string,
+    nextDeal: string,
+    nextCut: string,
+    nextBatch: string,
+    replaceEntry = false,
+  ) {
+    const hash = buildHash(nextPage, nextDeal, nextCut, nextBatch);
+    if (location.hash !== hash) {
+      if (replaceEntry) history.replaceState(null, "", hash);
+      else history.pushState(null, "", hash);
+    }
   }
+
+  useEffect(() => {
+    function onPop() {
+      const parsed = parseHash(generated);
+      setPage(parsed.page);
+      if (parsed.deal !== undefined) choose(parsed.deal);
+      setCut(parsed.cut ?? "");
+      if (parsed.batch !== undefined) setBatch(parsed.batch);
+      setMobileNavOpen(false);
+    }
+    window.addEventListener("popstate", onPop);
+    window.addEventListener("hashchange", onPop);
+    return () => {
+      window.removeEventListener("popstate", onPop);
+      window.removeEventListener("hashchange", onPop);
+    };
+  }, [generated]);
+
+  // Keyboard shortcuts: Cmd/Ctrl+K command palette, [ toggle sidebar, Alt+1..9 jump
   useEffect(() => {
     const listener = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
-        command();
+        search("");
+        palette.current?.showModal();
+        return;
+      }
+      if (e.key === "Escape" && mobileNavOpen) {
+        setMobileNavOpen(false);
+        return;
+      }
+      const tag = (e.target as HTMLElement)?.tagName;
+      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+      if (e.key === "[" && !e.metaKey && !e.ctrlKey && !e.altKey) {
+        collapse((prev) => {
+          localStorage.sidebar = !prev ? "mini" : "full";
+          return !prev;
+        });
+      }
+      if (e.altKey && /^[1-9]$/.test(e.key)) {
+        const dest = DESTINATIONS[Number(e.key) - 1];
+        if (dest) {
+          e.preventDefault();
+          go(dest.name);
+        }
       }
     };
     window.addEventListener("keydown", listener);
     return () => window.removeEventListener("keydown", listener);
-  }, []);
-  useEffect(() => {
-    document.documentElement.dataset.theme = dark ? "dark" : "light";
-    localStorage.theme = dark ? "dark" : "light";
-  }, [dark]);
+  });
+
   function update(v: Scope) {
     setScope(v);
     if (!cut) localStorage.setItem("filters-" + batch, JSON.stringify(v));
   }
+
   function change(v: string) {
-    dismiss();
     setCut(v);
     setScope({});
     search("");
     refresh(__DEMO__ ? "2026-12-15T00:00:00Z" : new Date().toISOString());
     tell("");
     open(false);
+    setCutoffOpen(false);
+    syncHistory(page, id, v, batch);
   }
+
   function switchBatch(b: string) {
     setBatch(b);
     choose("");
-    change("");
+    setCut("");
     setScope(preferences(b));
-  }
-  function go(p: string) {
-    if (
-      cut &&
-      (page === "Deal Autopsy" ||
-        ["Model Lab", "Data Sources", "AI Provider"].includes(p))
-    )
-      return;
-    dismiss();
-    setPage(p);
-    if (__DEMO__) history.replaceState(null, "", anchor(p));
+    refresh(__DEMO__ ? "2026-12-15T00:00:00Z" : new Date().toISOString());
     tell("");
+    syncHistory(page, "", "", b);
+  }
+
+  function go(p: string) {
+    setPage(p);
+    tell("");
+    setMobileNavOpen(false);
+    setCutoffOpen(false);
+    setHelpOpen(false);
     window.scrollTo(0, 0);
     palette.current?.close();
+    syncHistory(p, id, cut, batch);
   }
+
   function inspect(key: string) {
     choose(key);
-    go("Deal Autopsy");
+    setPage("Deal Autopsy");
+    setMobileNavOpen(false);
+    window.scrollTo(0, 0);
+    palette.current?.close();
+    syncHistory("Deal Autopsy", key, cut, batch);
   }
+
   async function finish(message: string, b: string) {
-    switchBatch(b);
-    go("Deal Autopsy");
+    open(false);
+    setBatch(b);
+    setCut("");
+    setScope(preferences(b));
+    setPage("Deal Autopsy");
     tell(message);
     replace(await api("/sources"));
+    syncHistory("Deal Autopsy", id, "", b);
   }
+
   async function load() {
     set(true);
     try {
@@ -593,367 +463,667 @@ function Shell({ initial }: { initial: Sources }) {
         generated ? DEMO : "",
       );
       choose("D101");
+      syncHistory("Deal Autopsy", "D101", "", generated ? DEMO : "", true);
     } catch (e) {
       tell((e as Error).message);
     } finally {
       set(false);
     }
   }
-  const source = generated ? batch : batch || sources.history[0]?.id || DEMO;
-  const scopePage = !["Data Sources", "Model Lab", "AI Provider"].includes(
-    page,
-  );
-  useEffect(() => {
-    if (!__DEMO__) return;
-    function navigate() {
-      if (cut) {
-        history.replaceState(null, "", anchor(page));
-        return;
-      }
-      setPage(publicRoute());
-      window.scrollTo(0, 0);
-    }
-    window.addEventListener("hashchange", navigate);
-    return () => window.removeEventListener("hashchange", navigate);
-  }, [page, cut]);
-  const allowed = destinations.filter(
-    ([v]) =>
-      !cut ||
-      (page === "Deal Autopsy"
-        ? v === "Deal Autopsy"
-        : !["Model Lab", "Data Sources", "AI Provider"].includes(v)),
-  );
+
+  const currentNavDef = NAV_ITEMS.find((n) => n.name === page);
+  const scopePage = !currentNavDef?.latestOnly;
+  const blockedByHistorical = Boolean(cut && currentNavDef?.latestOnly);
+
   return (
-    <div className={"shell " + (mini ? "mini" : "")}>
-      <nav>
-        <div className="word">
-          <svg viewBox="0 0 36 36" aria-label="DealTrace mark">
-            <path
-              fill="#ff6037"
-              d="M3 3h14a15 15 0 0 1 0 30H3l7-9h7a6 6 0 0 0 0-12H3z"
-            />
-            <path fill="currentColor" d="M3 15h16l-5 6H3z" />
-          </svg>
-          <b>DealTrace</b>
-        </div>
-        <div className="navlabel">Workspace</div>
-        {allowed.map(([name, Icon]) => (
+    <div className={"app-shell " + (mini ? "collapsed" : "")}>
+      {mobileNavOpen && (
+        <div
+          className="mobile-backdrop"
+          onClick={() => setMobileNavOpen(false)}
+          aria-hidden="true"
+        />
+      )}
+
+      {/* Compact Grouped Navigation */}
+      <nav
+        className={"sidebar " + (mobileNavOpen ? "mobile-open" : "")}
+        aria-label="Primary navigation"
+      >
+        <div className="brand-row" style={{ justifyContent: "space-between" }}>
+          <div className="row-inline" style={{ gap: 10 }}>
+            <BrandMark />
+            <span className="brand-name">DealTrace</span>
+          </div>
           <button
-            title={name}
-            key={name}
-            aria-pressed={page === name}
-            onClick={() => go(name)}
+            type="button"
+            className="ghost mobile-menu-btn"
+            aria-label="Close navigation menu"
+            onClick={() => setMobileNavOpen(false)}
           >
-            <Icon />
-            <span>{name}</span>
+            <X />
           </button>
-        ))}
-        <div className="navfoot">
-          <div className="navlabel">Environment</div>
-          <span className="local">
-            {__DEMO__ ? "Fictional · Read only" : "●　Local workspace"}
-          </span>
+        </div>
+
+        {(["Workspace", "Intelligence", "Research"] as NavGroup[]).map(
+          (grp) => {
+            const items = DESTINATIONS.filter((d) => d.group === grp);
+            if (!items.length) return null;
+            return (
+              <div className="nav-group" key={grp}>
+                <div className="nav-group-label">{grp}</div>
+                {items.map((item) => {
+                  const Icon = item.icon;
+                  const active = page === item.name;
+                  const restricted = Boolean(cut && item.latestOnly);
+                  return (
+                    <button
+                      type="button"
+                      key={item.name}
+                      className={"nav-item " + (restricted ? "restricted" : "")}
+                      title={item.name}
+                      aria-current={active ? "page" : undefined}
+                      onClick={() => go(item.name)}
+                    >
+                      <Icon />
+                      <span>{item.name}</span>
+                      {restricted && (
+                        <span className="nav-badge" style={{ fontSize: 10 }}>
+                          Latest
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            );
+          },
+        )}
+
+        <div className="sidebar-foot">
+          <div className="env-pill">
+            <span className={"env-dot " + (__DEMO__ ? "demo" : "")} />
+            <span className="sidebar-foot-text">
+              {__DEMO__
+                ? "Fictional · Read-only demo"
+                : "Local PostgreSQL workspace"}
+            </span>
+          </div>
+          {__DEMO__ && (
+            <span className="muted sidebar-foot-text" style={{ fontSize: 11 }}>
+              10,004 fictional opportunities
+            </span>
+          )}
         </div>
       </nav>
-      <div className="surface">
-        <header inert={busy}>
-          <button
-            className="collapse"
-            title="Toggle sidebar"
-            onClick={() => {
-              localStorage.sidebar = mini ? "full" : "mini";
-              collapse(!mini);
-            }}
-          >
-            <PanelLeft />
-          </button>
-          {page !== "Overview" &&
-            generated &&
-            !(cut && page === "Deal Autopsy") && (
-              <button className="crumb" onClick={() => go("Overview")}>
-                Overview　/
-              </button>
-            )}
-          <b>{page}</b>
-          <button className="command" onClick={command}>
-            <Search /> <span>Search　⌘ K</span>
-          </button>
-          {!cut && generated && (
-            <button title="Demo guide" onClick={() => guide(!tour)}>
-              <Compass />
+
+      {/* Main Column */}
+      <div className="main-col">
+        <header className="topbar" inert={busy}>
+          <div className="topbar-left">
+            <button
+              type="button"
+              className="ghost mobile-menu-btn"
+              aria-label="Open navigation menu"
+              onClick={() => setMobileNavOpen(!mobileNavOpen)}
+            >
+              <Menu />
             </button>
-          )}
-          <button title="Toggle theme" onClick={() => theme(!dark)}>
-            {dark ? <Sun /> : <Moon />}
-          </button>
-          {__DEMO__ && !cut ? (
-            <a className="pdf" href="https://github.com/abhayjha07/dealtrace">
-              Source
-            </a>
-          ) : !cut ? (
-            <button className="primary" onClick={() => open(true)}>
-              <Upload /> Import CSV
+            <button
+              type="button"
+              className="ghost desktop-collapse-btn"
+              title="Toggle sidebar ([)"
+              aria-label="Toggle sidebar"
+              onClick={() => {
+                localStorage.sidebar = mini ? "full" : "mini";
+                collapse(!mini);
+              }}
+            >
+              <PanelLeft />
             </button>
-          ) : (
-            <button onClick={() => change("")}>Return to latest</button>
-          )}
-        </header>
-        {(notice || busy) && (
-          <div role="status">{busy ? "Loading demo…" : notice}</div>
-        )}
-        <div className="content" inert={busy}>
-          {__DEMO__ && (
-            <div className="publicNotice">
-              Interactive demo · Fictional data · Read only{" "}
-              <span>Browser calculations · No uploads or shared notes</span>
-            </div>
-          )}
-          <div className="row wrap heading">
-            <div>
-              <div className="kicker">
-                DealTrace　/　
-                {page === "Deal Autopsy"
-                  ? "Investigation"
-                  : "Revenue operations"}
-              </div>
-              {page === "Deal Autopsy" ? (
-                <h2>Deal Autopsy</h2>
+
+            <div className="breadcrumbs" aria-label="Breadcrumbs">
+              <span>{currentNavDef?.group ?? "Workspace"}</span>
+              <span>/</span>
+              {page === "Deal Autopsy" && id ? (
+                <>
+                  <button type="button" onClick={() => choose("")}>
+                    Deal Autopsy
+                  </button>
+                  <span>/</span>
+                  <strong className="mono">{id}</strong>
+                </>
               ) : (
-                <h1>{page === "Overview" ? "Revenue overview" : page}</h1>
+                <strong>{page}</strong>
               )}
             </div>
-            {scopePage && page !== "Deal Autopsy" && (
-              <form
-                className="tools"
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  change(
-                    new Date(
-                      String(new FormData(e.currentTarget).get("snapshot")) +
-                        "Z",
-                    ).toISOString(),
-                  );
-                }}
-              >
-                <input
-                  type="datetime-local"
-                  name="snapshot"
-                  aria-label="Analytics cutoff"
-                  key={now}
-                  required
-                  defaultValue={(cut || now).slice(0, 16)}
-                />
-                <button>Apply UTC</button>
-              </form>
-            )}
-            {scopePage &&
-              (cut ? (
-                <small>
-                  {label(source)} · {stamp(cut)}
-                </small>
-              ) : (
-                <div className="tools">
-                  <select
-                    aria-label="Dataset"
-                    value={batch}
-                    onChange={(e) => switchBatch(e.target.value)}
-                  >
-                    {!generated && <option value="">Local pipeline</option>}
-                    {sources.history.map((b) => (
-                      <option value={b.id} key={b.id}>
-                        {label(b.id)}
-                        {b.is_demo && b.id !== INDIA && b.id !== DEMO
-                          ? " · demo"
-                          : ""}
-                      </option>
-                    ))}
-                  </select>
-                  {page !== "Deal Autopsy" && (
-                    <button
-                      onClick={() => {
-                        switchBatch(DEMO);
-                        inspect("D101");
-                      }}
-                    >
-                      D101 demo ↗
-                    </button>
-                  )}
-                </div>
-              ))}
           </div>
-          {!cut && tour && (
-            <div className="tour">
-              <b>Explore fictional records</b>
+
+          <div className="topbar-right">
+            {/* Dataset Switcher */}
+            {scopePage && (
+              <select
+                aria-label="Dataset"
+                className="select-compact"
+                value={batch}
+                onChange={(e) => switchBatch(e.target.value)}
+              >
+                {!generated && <option value="">Local pipeline</option>}
+                {sources.history.map((b) => (
+                  <option value={b.id} key={b.id}>
+                    {label(b.id)}
+                    {b.is_demo && b.id !== INDIA && b.id !== DEMO
+                      ? " · demo"
+                      : ""}
+                  </option>
+                ))}
+              </select>
+            )}
+
+            {/* Reporting Cutoff Popover */}
+            <div className="cutoff-trigger">
               <button
+                type="button"
+                className={"cutoff-btn " + (cut ? "active" : "")}
+                aria-expanded={cutoffOpen}
                 onClick={() => {
-                  switchBatch(DEMO);
-                  inspect("D101");
+                  setCutoffOpen(!cutoffOpen);
+                  setHelpOpen(false);
                 }}
               >
-                1 · Rewind D101
+                <Clock3 />
+                <span className="tnum">
+                  {cut ? `As of ${cut.slice(0, 10)} UTC` : "Latest cutoff"}
+                </span>
               </button>
+
+              {cutoffOpen && (
+                <div
+                  className="popover-panel"
+                  role="dialog"
+                  aria-label="Reporting cutoff"
+                >
+                  <div className="row-between">
+                    <strong>Historical Knowledge Cutoff</strong>
+                    <button
+                      type="button"
+                      className="ghost"
+                      aria-label="Close cutoff menu"
+                      onClick={() => setCutoffOpen(false)}
+                    >
+                      <X />
+                    </button>
+                  </div>
+                  <p className="muted" style={{ fontSize: 12 }}>
+                    Only events both occurred and recorded at or before this UTC
+                    instant remain visible.
+                  </p>
+                  <form
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      const val = String(
+                        new FormData(e.currentTarget).get("snapshot"),
+                      );
+                      if (val) change(new Date(val + "Z").toISOString());
+                    }}
+                    style={{ display: "flex", flexDirection: "column", gap: 8 }}
+                  >
+                    <input
+                      type="datetime-local"
+                      name="snapshot"
+                      aria-label="Analytics cutoff"
+                      key={now + cut}
+                      required
+                      step="1"
+                      defaultValue={(cut || now).slice(0, 19)}
+                    />
+                    <div className="row-between">
+                      <button type="submit" className="primary">
+                        Apply UTC
+                      </button>
+                      {cut && (
+                        <button type="button" onClick={() => change("")}>
+                          <RotateCcw /> Return to latest
+                        </button>
+                      )}
+                    </div>
+                  </form>
+                  <div
+                    style={{
+                      borderTop: "1px solid var(--line)",
+                      paddingTop: 8,
+                    }}
+                  >
+                    <span className="muted" style={{ fontSize: 11.5 }}>
+                      Quick D101 demo walkthrough:
+                    </span>
+                    <div className="row-inline" style={{ marginTop: 6 }}>
+                      <button
+                        type="button"
+                        className="chip-btn"
+                        onClick={() => {
+                          setBatch(DEMO);
+                          choose("D101");
+                          setCut("2026-01-10T00:00:00Z");
+                          setPage("Deal Autopsy");
+                          setCutoffOpen(false);
+                          syncHistory(
+                            "Deal Autopsy",
+                            "D101",
+                            "2026-01-10T00:00:00Z",
+                            DEMO,
+                          );
+                        }}
+                      >
+                        D101 · Jan 10
+                      </button>
+                      <button
+                        type="button"
+                        className="chip-btn"
+                        onClick={() => {
+                          setBatch(DEMO);
+                          choose("D101");
+                          setCut("");
+                          setPage("Deal Autopsy");
+                          setCutoffOpen(false);
+                          syncHistory("Deal Autopsy", "D101", "", DEMO);
+                        }}
+                      >
+                        D101 · Latest
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {/* Global Search / Command Palette */}
+            <button
+              type="button"
+              className="search-trigger"
+              onClick={() => {
+                search("");
+                palette.current?.showModal();
+              }}
+              aria-label="Search commands and deals"
+            >
+              <Search />
+              <span>Search…</span>
+              <kbd className="kbd">⌘K</kbd>
+            </button>
+
+            {/* Contextual Help & Guided Walkthroughs */}
+            <div style={{ position: "relative" }}>
               <button
+                type="button"
+                className="ghost"
+                title="Guided walkthroughs & help"
+                aria-label="Guided walkthroughs and help"
+                aria-expanded={helpOpen}
                 onClick={() => {
-                  switchBatch(INDIA);
-                  inspect("IN00003");
+                  setHelpOpen(!helpOpen);
+                  setCutoffOpen(false);
                 }}
               >
-                2 · Explain a score
+                <HelpCircle />
               </button>
-              <button
-                onClick={() => {
-                  switchBatch(INDIA);
-                  go("Forecast");
-                }}
+              {helpOpen && (
+                <div
+                  className="popover-panel"
+                  role="dialog"
+                  aria-label="Guided tours"
+                >
+                  <div className="row-between">
+                    <strong>Guided Fictional Walkthroughs</strong>
+                    <button
+                      type="button"
+                      className="ghost"
+                      onClick={() => setHelpOpen(false)}
+                    >
+                      <X />
+                    </button>
+                  </div>
+                  <p className="muted" style={{ fontSize: 12 }}>
+                    Explore DealTrace using the synthetic 10,004-deal fictional
+                    dataset:
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setHelpOpen(false);
+                      switchBatch(DEMO);
+                      inspect("D101");
+                    }}
+                  >
+                    1 · Rewind D101 (Lotus Logistics) <ArrowRight />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setHelpOpen(false);
+                      switchBatch(INDIA);
+                      inspect("IN00003");
+                    }}
+                  >
+                    2 · Explain IN00003 day-14 score <ArrowRight />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setHelpOpen(false);
+                      switchBatch(INDIA);
+                      go("Forecast");
+                    }}
+                  >
+                    3 · Replay 35-month revenue forecast <ArrowRight />
+                  </button>
+                  <div
+                    className="muted"
+                    style={{
+                      borderTop: "1px solid var(--line)",
+                      paddingTop: 8,
+                      fontSize: 11.5,
+                    }}
+                  >
+                    Shortcuts: <code>⌘K</code> palette · <code>[</code> sidebar
+                    · <code>Alt+1–9</code> views
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {/* Theme Toggle */}
+            <button
+              type="button"
+              className="ghost"
+              title="Toggle theme"
+              aria-label="Toggle color theme"
+              onClick={() => theme(!dark)}
+            >
+              {dark ? <Sun /> : <Moon />}
+            </button>
+
+            {/* Primary Contextual Action */}
+            {__DEMO__ ? (
+              <a
+                href="https://github.com/abhayjha07/dealtrace"
+                target="_blank"
+                rel="noreferrer"
+                className="pill"
               >
-                3 · Replay revenue
+                Source <ExternalLink style={{ width: 12, height: 12 }} />
+              </a>
+            ) : (
+              <button
+                type="button"
+                className="primary"
+                onClick={() => open(true)}
+              >
+                <Upload /> Import CSV
               </button>
-              <button onClick={dismiss}>Skip guide</button>
+            )}
+          </div>
+        </header>
+
+        {(notice || busy) && (
+          <div style={{ padding: "10px 24px 0" }}>
+            <div className="info-banner" role="status">
+              {busy ? "Loading demo…" : notice}
+            </div>
+          </div>
+        )}
+
+        <div className="workspace-body" inert={busy}>
+          {cut && !blockedByHistorical && (
+            <div className="info-banner">
+              <span>
+                <strong>Historical cutoff active:</strong> Showing only CRM
+                observations occurred and recorded on or before{" "}
+                <strong className="tnum">{stamp(cut)}</strong>.
+              </span>
+              <button type="button" onClick={() => change("")}>
+                <RotateCcw /> Return to latest
+              </button>
             </div>
           )}
-          <Suspense fallback={<p role="status">Opening workspace…</p>}>
-            {page === "Action Center" ? (
-              <Actions
-                key={source + cut}
-                refresh={refresh}
-                batch={source}
-                at={cut || now}
-                historical={!!cut}
-                inspect={inspect}
-              />
-            ) : page === "Forecast" || page === "Scenarios" ? (
-              <Planning
-                historical={!!cut}
-                key={page + source + cut}
-                scenario={page === "Scenarios"}
-                at={cut || now}
-                batch={source}
-                inspect={inspect}
-              />
-            ) : page === "AI Provider" ? (
-              <Provider />
-            ) : page === "Deal Autopsy" ? (
-              <div className="workspace">
-                <Pipeline
-                  key={now + cut + batch}
+
+          <WorkspaceErrorBoundary onRecover={() => go("Overview")}>
+            <Suspense
+              fallback={
+                <div className="card" role="status">
+                  <p className="muted">Opening {page}…</p>
+                </div>
+              }
+            >
+              {blockedByHistorical ? (
+                <div className="card">
+                  <h2>{page} requires latest view</h2>
+                  <p
+                    className="muted"
+                    style={{ marginTop: 6, marginBottom: 14 }}
+                  >
+                    Historical cutoff mode (
+                    <span className="tnum">{stamp(cut)}</span>) is active.{" "}
+                    {page} inspects static evaluation records, import metadata,
+                    or live provider settings rather than time-sliced CRM
+                    events.
+                  </p>
+                  <div className="row-inline">
+                    <button
+                      type="button"
+                      className="primary"
+                      onClick={() => change("")}
+                    >
+                      <RotateCcw /> Switch to latest & view {page}
+                    </button>
+                    <button type="button" onClick={() => go("Overview")}>
+                      Stay in historical mode (Overview)
+                    </button>
+                  </div>
+                </div>
+              ) : page === "Action Center" ? (
+                <Actions
+                  key={source + cut}
+                  refresh={refresh}
+                  batch={source}
+                  at={cut || now}
+                  historical={!!cut}
+                  inspect={inspect}
+                />
+              ) : page === "Forecast" || page === "Scenarios" ? (
+                <Planning
+                  historical={!!cut}
+                  key={page + source + cut}
+                  scenario={page === "Scenarios"}
+                  at={cut || now}
+                  batch={source}
+                  inspect={inspect}
+                />
+              ) : page === "AI Provider" ? (
+                <Provider />
+              ) : page === "Deal Autopsy" ? (
+                <DealAutopsy
+                  key={batch}
                   batch={batch}
                   cut={cut}
+                  at={cut || now}
                   id={id}
+                  generated={batch === INDIA}
                   choose={(v) => {
                     choose(v);
-                    if (id && innerWidth < 800)
-                      requestAnimationFrame(() =>
-                        document.getElementById("review")?.scrollIntoView(),
-                      );
+                    syncHistory("Deal Autopsy", v, cut, batch);
                   }}
+                  change={change}
                   load={load}
                 />
-                {id ? (
-                  <Review
-                    key={JSON.stringify([id, now, cut])}
-                    id={id}
-                    generated={batch === INDIA}
-                    cut={cut}
-                    at={cut || now}
-                    change={change}
-                  />
-                ) : __DEMO__ ? (
-                  <p>Select a visible deal from this dataset.</p>
-                ) : (
-                  <main>
-                    <h2>Review a deal</h2>
-                    <p>
-                      Load the fictional demo or import CRM records to get
-                      started.
-                    </p>
-                    <button className="primary" onClick={load}>
-                      Load demo
-                    </button>
-                  </main>
-                )}
-              </div>
-            ) : page === "Data Sources" ? (
-              <Catalog
-                sources={sources}
-                load={load}
-                upload={() => open(true)}
-              />
-            ) : page === "Model Lab" ? (
-              <Lab />
-            ) : (
-              <Business
-                page={page}
-                batch={source}
-                scope={scope}
-                update={update}
-                inspect={inspect}
-                go={go}
-                at={cut || now}
-                historical={!!cut}
-                key={page + cut + source}
-              />
-            )}
-          </Suspense>
+              ) : page === "Data Sources" ? (
+                <Catalog
+                  sources={sources}
+                  load={load}
+                  upload={() => open(true)}
+                />
+              ) : page === "Model Lab" ? (
+                <Lab />
+              ) : (
+                <Business
+                  page={page}
+                  batch={source}
+                  scope={scope}
+                  update={update}
+                  inspect={inspect}
+                  go={go}
+                  at={cut || now}
+                  historical={!!cut}
+                  key={page + cut + source}
+                />
+              )}
+            </Suspense>
+          </WorkspaceErrorBoundary>
         </div>
       </div>
+
       {modal && (
         <Importer
           close={() => open(false)}
           done={(s, b) => finish(s, generated ? b : "")}
         />
       )}
-      <dialog ref={palette}>
-        <input
-          autoFocus
-          aria-label="Search commands"
-          placeholder="Go to workspace or find deal…"
-          value={query}
-          onChange={(e) => search(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === "ArrowDown") {
-              e.preventDefault();
-              palette.current?.querySelector("button")?.focus();
-            }
-            if (
-              e.key === "Enter" &&
-              query &&
-              allowed.some(([v]) => v.toLowerCase() === query.toLowerCase())
-            ) {
-              e.preventDefault();
-              go(
-                allowed.find(
-                  ([v]) => v.toLowerCase() === query.toLowerCase(),
-                )![0],
-              );
-              return;
-            }
-            if (e.key === "Enter" && query && !cut) {
-              e.preventDefault();
-              update({ q: query });
-              go("Opportunities");
-            }
+
+      {/* Command Palette */}
+      <dialog ref={palette} aria-label="Command palette">
+        <div
+          className="row-between"
+          style={{
+            paddingBottom: 10,
+            borderBottom: "1px solid var(--line)",
+            marginBottom: 10,
           }}
-        />
-        {allowed
-          .filter(([v]) => v.toLowerCase().includes(query.toLowerCase()))
-          .map(([v]) => (
-            <button key={v} onClick={() => go(v)}>
-              {v}
-            </button>
-          ))}
-        {query && !cut && (
+        >
+          <div className="row-inline" style={{ flex: 1 }}>
+            <Search />
+            <input
+              autoFocus
+              aria-label="Search commands"
+              placeholder="Jump to workspace, search deal, or toggle theme…"
+              value={query}
+              onChange={(e) => search(e.target.value)}
+              style={{ border: "none", width: "100%", outline: "none" }}
+              onKeyDown={(e) => {
+                if (e.key === "ArrowDown") {
+                  e.preventDefault();
+                  (
+                    palette.current?.querySelector(
+                      ".cmd-btn",
+                    ) as HTMLButtonElement | null
+                  )?.focus();
+                }
+                if (
+                  e.key === "Enter" &&
+                  query &&
+                  DESTINATIONS.some(
+                    (d) => d.name.toLowerCase() === query.toLowerCase(),
+                  )
+                ) {
+                  e.preventDefault();
+                  go(
+                    DESTINATIONS.find(
+                      (d) => d.name.toLowerCase() === query.toLowerCase(),
+                    )!.name,
+                  );
+                  return;
+                }
+                if (e.key === "Enter" && query) {
+                  e.preventDefault();
+                  update({ q: query });
+                  go("Opportunities");
+                }
+              }}
+            />
+          </div>
           <button
-            onClick={() => {
-              update({ q: query });
-              go("Opportunities");
-            }}
+            type="button"
+            className="ghost"
+            onClick={() => palette.current?.close()}
+            aria-label="Close palette"
           >
-            Find “{query}” in {label(source)}
+            <X />
           </button>
-        )}
-        {cut && <p>Return to latest to search other workspaces.</p>}
+        </div>
+
+        <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+          {DESTINATIONS.filter((d) =>
+            d.name.toLowerCase().includes(query.toLowerCase()),
+          ).map((d) => {
+            const Icon = d.icon;
+            return (
+              <button
+                type="button"
+                key={d.name}
+                className="nav-item cmd-btn"
+                onClick={() => go(d.name)}
+              >
+                <Icon />
+                <span>{d.name}</span>
+                <span className="nav-badge">{d.group}</span>
+              </button>
+            );
+          })}
+
+          {query && (
+            <button
+              type="button"
+              className="nav-item cmd-btn"
+              onClick={() => {
+                update({ q: query });
+                go("Opportunities");
+              }}
+            >
+              <Search />
+              <span>
+                Find “{query}” in {label(source)}
+              </span>
+            </button>
+          )}
+
+          {!query && (
+            <div
+              style={{
+                borderTop: "1px solid var(--line)",
+                marginTop: 6,
+                paddingTop: 8,
+                display: "flex",
+                flexDirection: "column",
+                gap: 4,
+              }}
+            >
+              <button
+                type="button"
+                className="nav-item cmd-btn"
+                onClick={() => {
+                  switchBatch(DEMO);
+                  inspect("D101");
+                }}
+              >
+                <ScanLine />
+                <span>Investigate D101 (Lotus Logistics)</span>
+              </button>
+              <button
+                type="button"
+                className="nav-item cmd-btn"
+                onClick={() => {
+                  theme(!dark);
+                  palette.current?.close();
+                }}
+              >
+                {dark ? <Sun /> : <Moon />}
+                <span>Switch to {dark ? "light" : "dark"} theme</span>
+              </button>
+            </div>
+          )}
+        </div>
       </dialog>
     </div>
   );
 }
+
 createRoot(document.getElementById("root")!).render(<App />);

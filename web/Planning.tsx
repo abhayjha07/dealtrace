@@ -1,7 +1,8 @@
 import { useState } from "react";
-import { Plot, compact } from "./Visual";
-import { useData } from "./api";
+import { Plot } from "./Visual";
+import { useData, stamp } from "./api";
 import { download } from "./Investigation";
+import { compactCurrency, exactINR } from "./format";
 import {
   knobs,
   initial,
@@ -11,6 +12,14 @@ import {
   type Inputs,
 } from "./assumptions";
 import { Saved } from "./Saved";
+import {
+  ChevronLeft,
+  ChevronRight,
+  Download,
+  FileText,
+  RotateCcw,
+} from "lucide-react";
+
 type Month = {
   month: string;
   actual: number;
@@ -24,6 +33,7 @@ type Month = {
   high?: number;
   sources: string[];
 };
+
 type Ledger = {
   forecast: Month;
   history: Month[];
@@ -34,15 +44,15 @@ type Ledger = {
     { mae: number; rmse: number; wape: number | null } | null
   >;
 };
-const cash = (n: number) => "₹" + compact(n);
-const exact = (n: number) => "₹" + Math.round(n).toLocaleString("en-IN");
+
 const names: Record<string, string> = {
   naive: "Prior month",
   moving: "Three-month mean",
-  seasonal: "Last year",
-  weighted: "Weighted pipeline",
-  expected: "Equal blend",
+  seasonal: "Same month last year",
+  weighted: "Weighted opening pipeline",
+  expected: "Fixed 50/50 blend (displayed)",
 };
+
 export default function Planning({
   batch,
   at,
@@ -60,10 +70,23 @@ export default function Planning({
     "/forecast?batch=" + batch + "&as_of=" + encodeURIComponent(at),
   );
   const [selected, select] = useState("");
+  const [granularity, setGranularity] = useState<"monthly" | "quarterly">(
+    "monthly",
+  );
+
   if (!data) return status;
-  if (data.unavailable) return <div className="tile">{data.unavailable}</div>;
+  if (data.unavailable)
+    return (
+      <div className="card">
+        <h2>Forecast unavailable for this selection</h2>
+        <p className="muted" style={{ marginTop: 6 }}>
+          {data.unavailable}
+        </p>
+      </div>
+    );
+
   const f = data.forecast;
-  if (scenario)
+  if (scenario) {
     return (
       <Scenarios
         historical={historical}
@@ -71,144 +94,332 @@ export default function Planning({
         storage={"scenarios-" + batch + "-" + f.month}
       />
     );
+  }
+
   const rows = data.history.filter((r) => r.expected !== undefined);
   const chosen = rows.find((r) => r.month === selected) ?? rows.at(-1);
-  const quarters: Record<string, number> = {};
+  const chosenIdx = chosen
+    ? rows.findIndex((r) => r.month === chosen.month)
+    : -1;
+
+  const quarters: Record<string, { actual: number; expected: number }> = {};
   data.history.forEach((r) => {
     const k = quarter(r.month);
-    quarters[k] = (quarters[k] || 0) + r.actual;
+    if (!quarters[k]) quarters[k] = { actual: 0, expected: 0 };
+    quarters[k].actual += r.actual;
+    quarters[k].expected += r.expected ?? 0;
   });
+
   const interval =
     f.low == null
-      ? "Less than six errors"
-      : cash(f.low) + " – " + cash(f.high!);
+      ? "Requires 6+ prior residuals"
+      : `${compactCurrency(f.low)} – ${compactCurrency(f.high!)}`;
+
   return (
-    <>
-      <div className="heroBand">
+    <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+      <div className="page-header">
         <div>
-          <div className="eyebrow">Generated India · {f.month} replay</div>
-          <h1>{f.expected == null ? "Unavailable" : cash(f.expected)}</h1>
-          <div>Expected monthly won value</div>
+          <h1>Revenue Forecast · {f.month}</h1>
+          <p className="muted">
+            Recognition-month replay · strictly uses events recorded before{" "}
+            {f.month}-01 UTC (Cutoff: {stamp(at)})
+          </p>
         </div>
-        <div>
-          <div className="eyebrow">Empirical downside – upside</div>
-          <h2>{interval}</h2>
-          <p>10th and 90th residual ranks · up to 18 past errors</p>
-        </div>
-        <button
-          onClick={() =>
-            download(
-              "forecast-" + f.month + ".json",
-              JSON.stringify(data, null, 2),
-            )
-          }
-        >
-          Download ledger
-        </button>
-        {(!__DEMO__ || Date.parse(at) >= Date.parse("2026-12-15")) && (
-          <a
-            className="pdf"
-            download
-            href={
-              __DEMO__
-                ? "./forecast.pdf"
-                : "/api/forecast.pdf?batch=" +
-                  encodeURIComponent(batch) +
-                  "&as_of=" +
-                  encodeURIComponent(at)
+        <div className="row-inline">
+          <button
+            type="button"
+            onClick={() =>
+              download(
+                "forecast-" + f.month + ".json",
+                JSON.stringify(data, null, 2),
+              )
             }
           >
-            Forecast PDF
-          </a>
-        )}
+            <Download /> Download ledger
+          </button>
+          {(!__DEMO__ || Date.parse(at) >= Date.parse("2026-12-15")) && (
+            <a
+              className="primary"
+              download
+              href={
+                __DEMO__
+                  ? "./forecast.pdf"
+                  : "/api/forecast.pdf?batch=" +
+                    encodeURIComponent(batch) +
+                    "&as_of=" +
+                    encodeURIComponent(at)
+              }
+            >
+              <FileText /> Forecast PDF
+            </a>
+          )}
+        </div>
       </div>
-      <div className="kpis">
-        {[
-          ["Opening pipeline", cash(f.pipeline), f.open_count + " unresolved"],
-          [
-            "Realization",
-            (100 * f.weight).toFixed(2) + "%",
-            "Prior six months",
-          ],
-          ["Pipeline method", cash(f.weighted), "Value × realization"],
-          ["Recent pace", cash(f.moving), "Three-month mean"],
-        ].map(([k, v, n]) => (
-          <div key={k}>
-            <span>{k}</span>
-            <strong key={v}>{v}</strong>
-            <span>{n}</span>
+
+      {/* Primary KPI Strip */}
+      <div className="kpi-grid">
+        <div className="kpi-card">
+          <div className="kpi-top">
+            <span>Expected Won Value</span>
+            <span className="pill accent">50/50</span>
           </div>
-        ))}
+          <div className="kpi-value">
+            {f.expected == null ? "Unavailable" : compactCurrency(f.expected)}
+          </div>
+          <div className="kpi-sub">
+            <span>Empirical 10–90% range: {interval}</span>
+          </div>
+        </div>
+
+        <div className="kpi-card">
+          <div className="kpi-top">
+            <span>Opening Pipeline</span>
+          </div>
+          <div className="kpi-value">{compactCurrency(f.pipeline)}</div>
+          <div className="kpi-sub">
+            <span className="tnum">
+              {f.open_count.toLocaleString()} unresolved
+            </span>
+          </div>
+        </div>
+
+        <div className="kpi-card">
+          <div className="kpi-top">
+            <span>Trailing Realization</span>
+          </div>
+          <div className="kpi-value tnum">
+            {f.weight == null ? "—" : (100 * f.weight).toFixed(2) + "%"}
+          </div>
+          <div className="kpi-sub">
+            <span>Trailing 6-month open conversion</span>
+          </div>
+        </div>
+
+        <div className="kpi-card">
+          <div className="kpi-top">
+            <span>Pipeline Method</span>
+          </div>
+          <div className="kpi-value">{compactCurrency(f.weighted)}</div>
+          <div className="kpi-sub">
+            <span>Opening pipeline × realization</span>
+          </div>
+        </div>
+
+        <div className="kpi-card">
+          <div className="kpi-top">
+            <span>Recent Pace</span>
+          </div>
+          <div className="kpi-value">{compactCurrency(f.moving)}</div>
+          <div className="kpi-sub">
+            <span>Prior 3-month actual mean</span>
+          </div>
+        </div>
       </div>
-      <p>
-        Fixed 50/50 blend of pipeline and recent pace. Only complete recording
-        months before {f.month} are used. The generated history ends in November
-        2026. Apply a past UTC date to replay that month. Estimates are
-        illustrative.
-      </p>
-      <div className="plots">
+
+      {/* Interactive Chart: Monthly vs Quarterly with Uncertainty Band */}
+      {granularity === "monthly" ? (
         <Plot
           wide
-          title="Recorded wins vs forecast · INR"
+          tall
+          title="Recorded Wins vs Rolling Blend Forecast · ₹"
+          subtitle="Shaded band shows empirical 10th–90th percentile of trailing 18 signed forecast errors (no nominal coverage guarantee)"
           labels={rows.map((r) => r.month)}
           kind="line"
+          unit="currency"
+          zoomable
+          bandLow={rows.map((r) => r.low ?? null)}
+          bandHigh={rows.map((r) => r.high ?? null)}
           pick={select}
           series={{
             Actual: rows.map((r) => r.actual),
-            Blend: rows.map((r) => r.expected),
-            Pipeline: rows.map((r) => r.weighted),
+            "50/50 Blend": rows.map((r) => r.expected),
+            "Weighted Pipeline": rows.map((r) => r.weighted),
+          }}
+          controls={
+            <div className="seg-tabs" role="tablist" aria-label="Granularity">
+              <button
+                type="button"
+                role="tab"
+                aria-selected={true}
+                onClick={() => setGranularity("monthly")}
+              >
+                Monthly
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={false}
+                onClick={() => setGranularity("quarterly")}
+              >
+                Quarterly
+              </button>
+            </div>
+          }
+        />
+      ) : (
+        <Plot
+          wide
+          tall
+          title="Calendar Quarters · Recorded Wins vs Blend (Last Quarter May Be Partial)"
+          labels={Object.keys(quarters)}
+          kind="bar"
+          unit="currency"
+          series={{
+            "Actual Revenue": Object.values(quarters).map((q) => q.actual),
+            "Summed Monthly Forecasts": Object.values(quarters).map(
+              (q) => q.expected,
+            ),
+          }}
+          controls={
+            <div className="seg-tabs" role="tablist" aria-label="Granularity">
+              <button
+                type="button"
+                role="tab"
+                aria-selected={false}
+                onClick={() => setGranularity("monthly")}
+              >
+                Monthly
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={true}
+                onClick={() => setGranularity("quarterly")}
+              >
+                Quarterly
+              </button>
+            </div>
+          }
+        />
+      )}
+
+      <div className="plots-grid">
+        {/* Interactive Replay Evidence Navigator */}
+        {chosen && (
+          <section className="card">
+            <div className="card-header">
+              <div>
+                <h2>Replay Evidence · {chosen.month}</h2>
+                <p className="muted">
+                  Inspect closures supporting realized monthly revenue
+                </p>
+              </div>
+              <div className="row-inline">
+                <button
+                  type="button"
+                  aria-label="Previous replay month"
+                  disabled={chosenIdx <= 0}
+                  onClick={() => select(rows[chosenIdx - 1].month)}
+                >
+                  <ChevronLeft />
+                </button>
+                <select
+                  aria-label="Replay month"
+                  className="select-compact"
+                  value={chosen.month}
+                  onChange={(e) => select(e.target.value)}
+                >
+                  {rows.map((r) => (
+                    <option key={r.month}>{r.month}</option>
+                  ))}
+                </select>
+                <button
+                  type="button"
+                  aria-label="Next replay month"
+                  disabled={chosenIdx >= rows.length - 1}
+                  onClick={() => select(rows[chosenIdx + 1].month)}
+                >
+                  <ChevronRight />
+                </button>
+              </div>
+            </div>
+
+            <div
+              style={{
+                display: "grid",
+                gridTemplateColumns: "repeat(3, 1fr)",
+                gap: 10,
+                marginBottom: 12,
+              }}
+            >
+              <div>
+                <div className="muted">Forecast</div>
+                <strong className="tnum">{exactINR(chosen.expected)}</strong>
+              </div>
+              <div>
+                <div className="muted">Recorded Actual</div>
+                <strong className="tnum">{exactINR(chosen.actual)}</strong>
+              </div>
+              <div>
+                <div className="muted">Signed Error</div>
+                <strong
+                  className="tnum"
+                  style={{
+                    color:
+                      chosen.actual - chosen.expected >= 0
+                        ? "var(--positive)"
+                        : "var(--negative)",
+                  }}
+                >
+                  {exactINR(chosen.actual - chosen.expected)}
+                </strong>
+              </div>
+            </div>
+
+            <details open>
+              <summary>
+                {chosen.sources.length} realized closing event
+                {chosen.sources.length === 1 ? "" : "s"}
+              </summary>
+              <div
+                className="chips-row"
+                style={{ marginTop: 10, maxHeight: 160, overflowY: "auto" }}
+              >
+                {chosen.sources.map((s) => (
+                  <button
+                    type="button"
+                    key={s}
+                    className="chip-btn"
+                    onClick={() => inspect(s.split("-")[0])}
+                  >
+                    {s}
+                  </button>
+                ))}
+              </div>
+            </details>
+          </section>
+        )}
+
+        {/* Signed Historical Error Breakdown */}
+        <Plot
+          title="Monthly Signed Forecast Error · (Actual − Blend)"
+          subtitle="Positive bars indicate upside surprise; negative bars indicate shortfall"
+          labels={rows.map((r) => r.month)}
+          kind="diverging"
+          unit="currency"
+          pick={select}
+          series={{
+            "Signed Error": rows.map((r) => r.actual - r.expected),
           }}
         />
       </div>
-      {chosen && (
-        <div className="tile">
-          <div className="row wrap">
-            <h2>Replay evidence</h2>
-            <select
-              aria-label="Replay month"
-              value={chosen.month}
-              onChange={(e) => select(e.target.value)}
-            >
-              {rows.map((r) => (
-                <option key={r.month}>{r.month}</option>
-              ))}
-            </select>
+
+      {/* Backtest Comparison Table + Assumptions */}
+      <section className="card">
+        <div className="card-header">
+          <div>
+            <h2>Rolling Out-of-Sample Backtest · {data.evaluated} Months</h2>
+            <p className="muted">
+              Freezes each forecast before adding actual wins; zero months
+              remain in denominator
+            </p>
           </div>
-          <p>
-            {exact(chosen.expected)} forecast · {exact(chosen.actual)} recorded
-            · {chosen.sources.length} closures supporting realized revenue
-          </p>
-          <details>
-            <summary>Inspect closing events</summary>
-            <div className="tools">
-              {chosen.sources.map((s) => (
-                <button key={s} onClick={() => inspect(s.split("-")[0])}>
-                  {s}
-                </button>
-              ))}
-            </div>
-          </details>
         </div>
-      )}
-      <div className="plots">
-        <Plot
-          title="Monthly recorded wins · INR"
-          labels={data.history.map((r) => r.month)}
-          series={{ Revenue: data.history.map((r) => r.actual) }}
-        />
-        <Plot
-          title="Calendar quarters · last may be partial"
-          labels={Object.keys(quarters)}
-          series={{ Revenue: Object.values(quarters) }}
-        />
-      </div>
-      <div className="tile">
-        <h2>Rolling backtest · {data.evaluated} months</h2>
-        <div className="scroll">
-          <table>
+        <div className="table-wrap">
+          <table className="data-grid">
             <thead>
               <tr>
-                <th>Method</th>
+                <th>Forecasting Method</th>
                 <th>MAE</th>
                 <th>RMSE</th>
                 <th>WAPE</th>
@@ -218,11 +429,16 @@ export default function Planning({
               {Object.entries(data.metrics).map(
                 ([k, m]) =>
                   m && (
-                    <tr key={k}>
-                      <td>{names[k]}</td>
-                      <td>{exact(m.mae)}</td>
-                      <td>{exact(m.rmse)}</td>
+                    <tr
+                      key={k}
+                      className={k === "expected" ? "row-selected" : ""}
+                    >
                       <td>
+                        <strong>{names[k]}</strong>
+                      </td>
+                      <td className="tnum">{exactINR(m.mae)}</td>
+                      <td className="tnum">{exactINR(m.rmse)}</td>
+                      <td className="tnum">
                         {m.wape == null ? "—" : (100 * m.wape).toFixed(2) + "%"}
                       </td>
                     </tr>
@@ -231,14 +447,11 @@ export default function Planning({
             </tbody>
           </table>
         </div>
-        <p>
-          Weighted absolute percentage error divides total absolute error by
-          total observed revenue. No percentage is shown for zero total revenue.
-        </p>
-      </div>
-    </>
+      </section>
+    </div>
   );
 }
+
 function Scenarios({
   f,
   storage,
@@ -248,29 +461,61 @@ function Scenarios({
   storage: string;
   historical: boolean;
 }) {
-  const [inputs, set] = useState(initial),
-    [saved, list] = useState(() => (historical ? [] : read<Inputs>(storage)));
+  const [inputs, setInputs] = useState(initial);
+  const [drafts, setDrafts] = useState<Record<string, string>>({});
+  const [saved, list] = useState(() =>
+    historical ? [] : read<Inputs>(storage),
+  );
+
   const r = simulate(f.expected, inputs);
   const values = [
     { name: "Baseline", value: initial },
     { name: "Working case", value: inputs },
     ...saved,
   ].map((o) => ({ ...o, ...simulate(f.expected, o.value) }));
+
+  const sensitivityVals = knobs
+    .slice(0, 7)
+    .map(([k]) =>
+      Math.round(
+        simulate(f.expected, { ...initial, [k]: inputs[k] }).difference,
+      ),
+    );
+  const hasSensitivityChange = sensitivityVals.some((v) => v !== 0);
+
   return (
-    <>
-      <div className="row wrap">
-        <div className="kicker">Hypothetical · India · {f.month}</div>
-        <div className="tools">
+    <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+      <div className="page-header">
+        <div>
+          <h1>Scenario Modeling · {f.month}</h1>
+          <p className="muted">
+            Hypothetical sensitivity levers applied to {f.month} baseline
+            projection ({compactCurrency(f.expected)})
+          </p>
+        </div>
+        <div className="row-inline">
           {!historical && (
             <Saved
               storage={storage}
-              apply={set}
+              apply={(v) => {
+                setInputs(v);
+                setDrafts({});
+              }}
               value={inputs}
               onChange={list}
             />
           )}
-          <button onClick={() => set(initial)}>Reset</button>
           <button
+            type="button"
+            onClick={() => {
+              setInputs(initial);
+              setDrafts({});
+            }}
+          >
+            <RotateCcw /> Reset
+          </button>
+          <button
+            type="button"
             onClick={() =>
               download(
                 "scenarios.json",
@@ -282,116 +527,222 @@ function Scenarios({
               )
             }
           >
-            Export
+            <Download /> Export
           </button>
         </div>
       </div>
-      <div className="kpis">
-        {[
-          ["Baseline", cash(f.expected)],
-          ["Scenario", cash(r.revenue)],
-          ["Revenue change", cash(r.difference)],
-          [
-            "Relative change",
-            r.percent == null ? "—" : r.percent.toFixed(1) + "%",
-          ],
-        ].map(([k, v]) => (
-          <div key={k}>
-            <span>{k}</span>
-            <strong key={v}>{v}</strong>
+
+      {/* KPI Summary */}
+      <div
+        className="kpi-grid"
+        style={{ gridTemplateColumns: "repeat(4, minmax(0, 1fr))" }}
+      >
+        <div className="kpi-card">
+          <div className="kpi-top">
+            <span>Baseline Projection</span>
           </div>
-        ))}
+          <div className="kpi-value">{compactCurrency(f.expected)}</div>
+          <div className="kpi-sub">
+            <span>{f.month} 50/50 blend</span>
+          </div>
+        </div>
+        <div className="kpi-card">
+          <div className="kpi-top">
+            <span>Scenario Revenue</span>
+          </div>
+          <div className="kpi-value">{compactCurrency(r.revenue)}</div>
+          <div className="kpi-sub">
+            <span>Compounded throughput</span>
+          </div>
+        </div>
+        <div className="kpi-card">
+          <div className="kpi-top">
+            <span>Revenue Delta</span>
+          </div>
+          <div
+            className="kpi-value"
+            style={{
+              color:
+                r.difference > 0
+                  ? "var(--positive)"
+                  : r.difference < 0
+                    ? "var(--negative)"
+                    : "var(--ink)",
+            }}
+          >
+            {r.difference > 0 ? "+" : ""}
+            {compactCurrency(r.difference)}
+          </div>
+          <div className="kpi-sub">
+            <span>
+              {r.percent == null
+                ? "—"
+                : `${r.percent >= 0 ? "+" : ""}${r.percent.toFixed(1)}% vs baseline`}
+            </span>
+          </div>
+        </div>
+        <div className="kpi-card">
+          <div className="kpi-top">
+            <span>Incremental Rep Cost</span>
+          </div>
+          <div className="kpi-value">
+            {r.cost === null ? "Set cost/rep" : compactCurrency(r.cost)}
+          </div>
+          <div className="kpi-sub">
+            <span className="tnum">{inputs.reps} added seats</span>
+          </div>
+        </div>
       </div>
-      <div className="plots">
-        <div className="tile">
-          <h2>Adjust assumptions</h2>
+
+      <div className="plots-grid">
+        {/* Controls Panel */}
+        <section className="card">
+          <div className="card-header">
+            <h2>Operating Assumptions</h2>
+            <span className="muted" style={{ fontSize: 12 }}>
+              Sliders & direct numeric input
+            </span>
+          </div>
           {knobs.map(([k, label, min, max, unit]) => (
-            <label key={k} className="knob">
-              {label} ({unit})
+            <label key={k} className="knob-row">
+              <span>
+                {label} <span className="muted">({unit})</span>
+              </span>
               <input
                 aria-label={label + " slider"}
                 type="range"
                 min={min}
                 max={max}
+                step={k === "cost" ? 5000 : 1}
                 value={inputs[k]}
-                onChange={(e) => set({ ...inputs, [k]: +e.target.value })}
+                onChange={(e) => {
+                  const val = Number(e.target.value);
+                  setInputs((prev) => ({ ...prev, [k]: val }));
+                  setDrafts((d) => ({ ...d, [k]: String(val) }));
+                }}
               />
               <input
                 aria-label={label}
                 type="number"
-                value={inputs[k]}
+                value={drafts[k] !== undefined ? drafts[k] : String(inputs[k])}
                 min={min}
                 max={max}
-                onChange={(e) =>
-                  set({
-                    ...inputs,
-                    [k]: Math.min(
+                onChange={(e) => {
+                  const raw = e.target.value;
+                  setDrafts((d) => ({ ...d, [k]: raw }));
+                  if (raw !== "" && raw !== "-" && !Number.isNaN(Number(raw))) {
+                    const clamped = Math.min(
                       max,
-                      Math.max(min, Math.round(+e.target.value)),
-                    ),
+                      Math.max(min, Math.round(Number(raw))),
+                    );
+                    setInputs((prev) => ({ ...prev, [k]: clamped }));
+                  }
+                }}
+                onBlur={() =>
+                  setDrafts((d) => {
+                    const next = { ...d };
+                    delete next[k];
+                    return next;
                   })
                 }
               />
             </label>
           ))}
-        </div>
-        <Plot
-          title="One change at a time · Δ INR"
-          labels={[
-            "Rate",
-            "Size",
-            "Volume",
-            "Discount",
-            "Cycle",
-            "Delay",
-            "Reps",
-          ]}
-          series={{
-            Difference: knobs
-              .slice(0, 7)
-              .map(
-                ([k]) =>
-                  simulate(f.expected, { ...initial, [k]: inputs[k] })
-                    .difference,
-              ),
-          }}
-        />
+        </section>
+
+        {/* Sensitivity Analysis */}
+        {hasSensitivityChange ? (
+          <Plot
+            title="One-Lever Sensitivity · Δ INR vs Baseline"
+            subtitle="Isolates each lever independently while holding others at zero"
+            kind="diverging"
+            unit="currency"
+            labels={[
+              "Conversion",
+              "Contract size",
+              "Lead volume",
+              "Discount",
+              "Cycle time",
+              "Follow-up lag",
+              "Extra reps",
+            ]}
+            series={{
+              "Revenue Δ": sensitivityVals,
+            }}
+          />
+        ) : (
+          <section
+            className="card"
+            style={{
+              display: "grid",
+              placeItems: "center",
+              textAlign: "center",
+            }}
+          >
+            <div>
+              <h2>One-Lever Sensitivity Analysis</h2>
+              <p className="muted" style={{ marginTop: 8, maxWidth: 340 }}>
+                Adjust any operating assumption on the left to visualize
+                individual revenue sensitivity relative to the{" "}
+                {compactCurrency(f.expected)} baseline.
+              </p>
+            </div>
+          </section>
+        )}
       </div>
-      <div className="tile">
-        <h2>Compare cases</h2>
-        <div className="scroll">
-          <table>
+
+      {/* Side-by-Side Cases Comparison */}
+      <section className="card">
+        <div className="card-header">
+          <h2>Compare Saved Scenarios</h2>
+          <span className="pill tnum">{values.length} cases</span>
+        </div>
+        <div className="table-wrap">
+          <table className="data-grid">
             <thead>
               <tr>
-                <th>Case</th>
-                <th>Revenue</th>
-                <th>Difference</th>
-                <th>New monthly costs</th>
+                <th>Scenario Case</th>
+                <th>Projected Revenue</th>
+                <th>Delta vs Baseline</th>
+                <th>Monthly Incremental Rep Cost</th>
               </tr>
             </thead>
             <tbody>
               {values.map((v, i) => (
-                <tr key={i}>
-                  <td>{v.name}</td>
-                  <td>{exact(v.revenue)}</td>
-                  <td>{exact(v.difference)}</td>
+                <tr key={i} className={i === 1 ? "row-selected" : ""}>
                   <td>
-                    {v.cost === null ? "Supply cost per rep" : exact(v.cost)}
+                    <strong>{v.name}</strong>
+                  </td>
+                  <td className="tnum">{exactINR(v.revenue)}</td>
+                  <td
+                    className="tnum"
+                    style={{
+                      color:
+                        v.difference > 0
+                          ? "var(--positive)"
+                          : v.difference < 0
+                            ? "var(--negative)"
+                            : "var(--muted)",
+                    }}
+                  >
+                    {v.difference > 0 ? "+" : ""}
+                    {exactINR(v.difference)}
+                  </td>
+                  <td className="tnum">
+                    {v.cost === null ? "Supply cost per rep" : exactINR(v.cost)}
                   </td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
-        <p>
-          Revenue = baseline × relative conversion × relative contract size × (1
-          − discount) × throughput. Throughput = min(relative leads, 1 + extra
-          reps / 12) ÷ (1 − cycle reduction) ÷ (1 − 0.1 × delay reduction).
-          Follow-up is assumed to consume 10% of the cycle. Only incremental rep
-          costs are estimated. Assumptions are hypothetical and are not causal
-          model outputs.
+        <p className="muted" style={{ marginTop: 10, fontSize: 12 }}>
+          Model identity: Revenue = baseline × (1 + conversion) × (1 + contract
+          size) × (1 − discount) × min(1 + leads, 1 + reps/12) ÷ (1 − cycle
+          reduction) ÷ (1 − 0.1 × follow-up reduction). Hypothetical sensitivity
+          only; not causal.
         </p>
-      </div>
-    </>
+      </section>
+    </div>
   );
 }

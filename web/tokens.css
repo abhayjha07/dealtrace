@@ -1,0 +1,95 @@
+:root {
+  color-scheme: light;
+  --font-sans:
+    "Inter Variable", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
+    sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+  --bg: #f7f7f5;
+  --sidebar-bg: #f1f1ee;
+  --surface: #ffffff;
+  --surface-subtle: #f4f4f1;
+  --surface-hover: #eaeae5;
+  --surface-raised: #ffffff;
+
+  --ink: #111827;
+  --ink-secondary: #374151;
+  --muted: #525e6e;
+  --line: #e4e4df;
+  --line-strong: #cfcfc8;
+
+  --accent: #3730a3;
+  --accent-strong: #3730a3;
+  --accent-hover: #2e288a;
+  --accent-soft: #eef2ff;
+  --accent-border: #c7d2fe;
+  --accent-ink: #312e81;
+
+  --positive: #047857;
+  --positive-soft: #ecfdf5;
+  --positive-border: #a7f3d0;
+
+  --negative: #b91c1c;
+  --negative-soft: #fef2f2;
+  --negative-border: #fecaca;
+
+  --warning: #b45309;
+  --warning-soft: #fffbeb;
+  --warning-border: #fde68a;
+
+  --focus-ring: #4f46e5;
+  --backdrop: rgba(17, 24, 39, 0.42);
+  --shadow-sm: 0 1px 2px rgba(17, 24, 39, 0.04);
+  --shadow-md:
+    0 8px 24px rgba(17, 24, 39, 0.08), 0 2px 6px rgba(17, 24, 39, 0.04);
+  --shadow-lg:
+    0 20px 44px rgba(17, 24, 39, 0.14), 0 4px 12px rgba(17, 24, 39, 0.06);
+
+  --r-sm: 6px;
+  --r-md: 8px;
+  --r-lg: 12px;
+
+  --t-fast: 140ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  --t-med: 200ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #0b0d12;
+  --sidebar-bg: #0f1218;
+  --surface: #141821;
+  --surface-subtle: #191e29;
+  --surface-hover: #212836;
+  --surface-raised: #1a202c;
+
+  --ink: #f3f4f6;
+  --ink-secondary: #d1d5db;
+  --muted: #94a3b8;
+  --line: #232a38;
+  --line-strong: #333c4f;
+
+  --accent: #818cf8;
+  --accent-strong: #4f46e5;
+  --accent-hover: #4338ca;
+  --accent-soft: rgba(129, 140, 248, 0.14);
+  --accent-border: rgba(129, 140, 248, 0.32);
+  --accent-ink: #c7d2fe;
+
+  --positive: #34d399;
+  --positive-soft: rgba(52, 211, 153, 0.14);
+  --positive-border: rgba(52, 211, 153, 0.3);
+
+  --negative: #f87171;
+  --negative-soft: rgba(248, 113, 113, 0.14);
+  --negative-border: rgba(248, 113, 113, 0.3);
+
+  --warning: #fbbf24;
+  --warning-soft: rgba(251, 191, 36, 0.14);
+  --warning-border: rgba(251, 191, 36, 0.3);
+
+  --focus-ring: #818cf8;
+  --backdrop: rgba(0, 0, 0, 0.65);
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.25);
+  --shadow-md: 0 10px 28px rgba(0, 0, 0, 0.45);
+  --shadow-lg: 0 24px 52px rgba(0, 0, 0, 0.65);
+}
