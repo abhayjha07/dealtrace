@@ -36,6 +36,7 @@ class Filters(BaseModel):
     page: int = Field(1, ge=1, le=100000)
     sort: Literal["amount", "opened", "idle", "name", "stage", "id"] = "opened"
     descending: bool = True
+    days: int = Field(14, ge=1, le=3650)
     stalled: bool = False
     incomplete: bool = False
 
@@ -59,7 +60,7 @@ def population(f):
     if f.q:
         where.append("position(lower(:q) in lower(concat(id,' ',name)))>0")
     if f.stalled:
-        where.append("idle>=14 and outcome is null")
+        where.append("idle>=:days and outcome is null")
     if f.incomplete:
         where.append("missing")
     sql = f"""
@@ -75,7 +76,7 @@ def population(f):
         count(*) entries
     from deal_events where batch_id=:batch and {VISIBLE} group by opportunity_id),
     base as (
-    select o.*,p.industry,p.product,p.rep,p.region,p.channel,p.team,
+    select o.*,p.industry,p.product,p.rep,p.region,p.channel,p.team,p.authority,
     to_char(opened,'YYYY-MM') as month,to_char(opened,'YYYY-"Q"Q') as quarter,
     case when amount is null then null when amount<500000 then '1 · Under 5L' when amount<1500000 then '2 · 5–15L' when amount<3000000 then '3 · 15–30L' else '4 · 30L+' end band,
     case when closed is not null then 'Closed' when changed is null then null when :cutoff-changed<interval '14 days' then '00–13d' when :cutoff-changed<interval '30 days' then '14–29d' else '30d+' end age,
@@ -99,7 +100,7 @@ def statement(f, records=False):
         sql += f"""select case when grouping(stage,age)=0 then 'aging' {labels} else 'total' end dimension,
         case when grouping(stage,age)=0 then concat(coalesce(stage,'Unknown'),' · ',coalesce(age,'Unknown')) else coalesce({keys},'Unknown') end label,count(*) n,
         count(*) filter(where outcome='won') wins,count(closed) known,
-        count(*) filter(where outcome is null and idle>=14) stalled,
+        count(*) filter(where outcome is null and idle>=:days) stalled,
         count(*) filter(where missing) missing,
         max(touched) latest,sum(amount) pipeline,case when count(*) filter(where outcome is null)=0 then 0 else sum(amount) filter(where outcome is null) end active,
         case when count(*) filter(where outcome='won')=0 then 0 else sum(amount) filter(where outcome='won') end revenue,

@@ -41,7 +41,7 @@ def snapshots(cutoff, batch=None):
     )
 
 
-def compare(conn, deal_id, cutoff):
+def compare(conn, deal_id, cutoff, page=1, size=None):
     batch = conn.scalar(
         sa.text(
             f"select batch_id from deal_events where opportunity_id=:id and {VISIBLE} limit 1"
@@ -69,20 +69,28 @@ def compare(conn, deal_id, cutoff):
             v.amount_inr * 10 >= t.amount_inr * 9,
             v.amount_inr * 10 <= t.amount_inr * 11,
         )
-        .order_by(v.id)
+        .order_by((v.outcome == "won").desc().nulls_last(), v.id)
     )
-    members = [
-        dict(row, amount_inr=str(row.amount_inr))
-        for row in conn.execute(query).mappings()
+    counts = [
+        sa.func.count().over().label("_n"),
+        sa.func.count(v.outcome).over().label("_known"),
+        sa.func.count().filter(v.outcome == "won").over().label("_wins"),
     ]
-    for member in members:
-        del member["batch_id"]
-    known = sum(bool(m["outcome"]) for m in members)
-    wins = sum(m["outcome"] == "won" for m in members)
+    query = query.add_columns(*counts)
+    if size:
+        query = query.limit(size).offset((page - 1) * size)
+    members = []
+    n = known = wins = 0
+    for r in conn.execute(query).mappings():
+        row = dict(r)
+        n, known, wins = [row.pop(k) for k in ("_n", "_known", "_wins")]
+        del row["batch_id"]
+        row["amount_inr"] = str(row["amount_inr"])
+        members.append(row)
     return {
         "as_of": cutoff,
         "members": members,
-        "size": len(members),
+        "size": n,
         "known": known,
         "wins": wins,
         "rate": wins / known if known >= 2 else None,

@@ -78,3 +78,22 @@ profiles = sa.Table(
 )
 sa.Index("ix_batch_history", events.c.batch_id, events.c.opportunity_id)
 sa.Index("ix_batch_deals", deals.c.batch_id, deals.c.id)
+
+reviews = sa.Table(
+    "review_log",
+    metadata,
+    sa.Column("id", sa.BigInteger, primary_key=True),
+    sa.Column("opportunity_id", sa.ForeignKey(deals.c.id), nullable=False),
+    sa.Column(
+        "created_at",
+        timestamp,
+        nullable=False,
+        server_default=sa.func.clock_timestamp(),
+    ),
+    sa.Column("status", sa.Text, nullable=False),
+    sa.Column("note", sa.Text, nullable=False),
+    sa.Column("due", sa.Date),
+    sa.Column("snooze", sa.Date),
+    sa.CheckConstraint("status in ('Review','Complete','Snoozed')"),
+    sa.Index("ix_review_latest", "opportunity_id", "created_at", "id"),
+)

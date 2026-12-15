@@ -2,11 +2,12 @@ from pathlib import Path
 
 import sqlalchemy as sa
 from fastapi import FastAPI, HTTPException, Query, UploadFile
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, Response
 from pydantic import AwareDatetime
 
+from .actions import Queue, Review, append, queue
 from .analyst import Question, answer
-from .db import deals, engine, events
+from .db import deals, engine, events, reviews
 from .history import INDIA, compare, snapshots
 from .imports import import_batch
 from .metrics import Filters, measure
@@ -17,6 +18,19 @@ app = FastAPI(title="DealTrace")
 
 @app.middleware("http")
 async def no_cache(request, call_next):
+    origin = request.headers.get("origin")
+    if (
+        request.method == "POST"
+        and origin
+        and origin
+        not in {
+            "http://localhost:5173",
+            "http://127.0.0.1:5173",
+            "http://localhost:8765",
+            "http://127.0.0.1:8765",
+        }
+    ):
+        return Response(status_code=403)
     response = await call_next(request)
     response.headers["Cache-Control"] = "no-store"
     return response
@@ -31,10 +45,13 @@ def health():
 
 @app.post("/import")
 def ingest(opportunities: UploadFile, events: UploadFile | None = None):
+    limit = 32 * 1024 * 1024
+    first = opportunities.file.read(limit + 1)
+    second = events.file.read(limit + 1) if events else None
+    if len(first) + len(second or b"") > limit:
+        raise HTTPException(413, "Combined CSV limit is 32 MiB.")
     with engine.begin() as conn:
-        return import_batch(
-            conn, opportunities.file.read(), events.file.read() if events else None
-        )
+        return import_batch(conn, first, second)
 
 
 SAMPLES = Path(__file__).resolve().parents[1] / "samples"
@@ -88,17 +105,43 @@ def search(
         .limit(size)
     )
     with engine.connect() as conn:
-        stages = conn.scalars(
-            sa.select(c.stage).where(c.stage.is_not(None)).distinct().order_by(c.stage)
-        ).all()
-        total = conn.scalar(sa.select(sa.func.count()).select_from(table).where(match))
-        items = [
-            dict(
-                row,
-                amount_inr=str(row.amount_inr) if row.amount_inr is not None else None,
+        if as_of:
+            # Materialize the historical population once for facets, count and page.
+            facets = (
+                sa.select(
+                    sa.func.array_agg(sa.distinct(c.stage))
+                    .filter(c.stage.is_not(None))
+                    .label("stages"),
+                    sa.func.count().filter(match).label("total"),
+                )
+                .select_from(table)
+                .subquery()
             )
-            for row in conn.execute(query).mappings()
-        ]
+            selected = query.subquery()
+            result = (
+                conn.execute(
+                    sa.select(facets, selected)
+                    .select_from(facets.outerjoin(selected, sa.true()))
+                    .order_by(selected.c.id)
+                )
+                .mappings()
+                .all()
+            )
+            stages, total = result[0]["stages"] or [], result[0]["total"]
+            items = [
+                {k: v for k, v in row.items() if k not in ("stages", "total")}
+                for row in result
+                if row["id"]
+            ]
+        else:
+            stages = conn.scalars(sa.select(c.stage).distinct().order_by(c.stage)).all()
+            total = conn.scalar(
+                sa.select(sa.func.count()).select_from(table).where(match)
+            )
+            items = [dict(row) for row in conn.execute(query).mappings()]
+        for item in items:
+            if item["amount_inr"] is not None:
+                item["amount_inr"] = str(item["amount_inr"])
     if as_of:
         for row in items:
             row.pop("batch_id")
@@ -149,17 +192,21 @@ def timeline(deal_id: str, as_of: AwareDatetime):
 
 
 @app.get("/opportunities/{deal_id}/comparison")
-def comparison(deal_id: str, as_of: AwareDatetime):
+def comparison(
+    deal_id: str, as_of: AwareDatetime, page: int = 1, size: int | None = None
+):
+    if not 1 <= page <= 100000 or (size is not None and not 1 <= size <= 100):
+        raise HTTPException(422, "Invalid comparison page")
 
     with engine.connect() as conn:
-        return compare(conn, deal_id, as_of)
+        return compare(conn, deal_id, as_of, page, size)
 
 
 @app.post("/opportunities/{deal_id}/analyst")
 def analyst(deal_id: str, question: Question):
     view = timeline(deal_id, question.as_of)
     cohort = (
-        comparison(deal_id, question.as_of)
+        comparison(deal_id, question.as_of, size=5)
         if question.focus in ("comparison", "peers")
         else None
     )
@@ -244,3 +291,58 @@ def forecast_months(batch: str, as_of: AwareDatetime):
 
     with engine.connect() as conn:
         return forecast(conn, as_of, batch)
+
+
+@app.post("/actions")
+def action_list(filters: Queue):
+    with engine.connect() as conn:
+        return queue(conn, filters)
+
+
+@app.post("/opportunities/{deal_id}/reviews")
+def add_review(deal_id: str, review: Review):
+    with engine.begin() as conn:
+        return {"id": append(conn, deal_id, review)}
+
+
+@app.get("/opportunities/{deal_id}/reviews")
+def review_history(deal_id: str, as_of: AwareDatetime):
+    with engine.connect() as conn:
+        return [
+            dict(row)
+            for row in conn.execute(
+                sa.select(reviews)
+                .where(
+                    reviews.c.opportunity_id == deal_id, reviews.c.created_at <= as_of
+                )
+                .order_by(reviews.c.id.desc())
+            ).mappings()
+        ]
+
+
+@app.get("/opportunities/{deal_id}/dossier.pdf", response_class=Response)
+def investigation(deal_id: str, as_of: AwareDatetime):
+    from .dossier import dossier
+
+    view = timeline(deal_id, as_of)
+    with engine.connect() as conn:
+        batch = (
+            conn.scalar(
+                sa.select(events.c.batch_id).where(
+                    events.c.id == view["events"][0]["id"]
+                )
+            )
+            if view["events"]
+            else None
+        )
+        peers = compare(conn, deal_id, as_of, size=3)
+    model = (
+        prediction(deal_id, as_of) if batch else {"unavailable": "No visible evidence."}
+    )
+    return Response(
+        dossier(view, batch, peers, model),
+        media_type="application/pdf",
+        headers={
+            "Content-Disposition": 'attachment; filename="DealTrace-investigation.pdf"'
+        },
+    )
