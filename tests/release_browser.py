@@ -32,7 +32,7 @@ def walkthrough(browser_name):
     def snap(name):
         page.wait_for_timeout(340)
         if browser_name == "chromium" and os.getenv("CAPTURE_DEMOS") == "yes":
-            page.screenshot(path="docs/release/" + name + ".png")
+            page.screenshot(path="local/screens/" + name + ".png")
 
     def sweep(label):
         for width in widths:

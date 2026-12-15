@@ -1,3 +1,4 @@
+import { download } from "./download";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import * as ec from "echarts/core";
 import { BarChart, LineChart, HeatmapChart, SankeyChart } from "echarts/charts";
@@ -31,16 +32,6 @@ ec.use([
 ]);
 
 export type PlotUnit = "currency" | "percent" | "days" | "count";
-
-function downloadFile(name: string, text: string) {
-  const link = document.createElement("a");
-  link.href = URL.createObjectURL(
-    new Blob([text], { type: "text/plain;charset=utf-8" }),
-  );
-  link.download = name;
-  link.click();
-  setTimeout(() => URL.revokeObjectURL(link.href), 1000);
-}
 
 function formatVal(v: number, unit: PlotUnit): string {
   if (Number.isNaN(v)) return "—";
@@ -879,7 +870,7 @@ export function Plot({
   }, []);
 
   function exportCSV() {
-    downloadFile(
+    download(
       title.toLowerCase().replaceAll(/[^a-z0-9]+/g, "-") + ".csv",
       [headings, ...rows].map((row) => row.map(csvCell).join(",")).join("\n"),
     );

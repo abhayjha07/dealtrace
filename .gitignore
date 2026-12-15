@@ -40,7 +40,4 @@ profiles/
 backups/
 exports/
 uploads/
-.idea/
-.vscode/
 dist-demo/
-docs/screens/

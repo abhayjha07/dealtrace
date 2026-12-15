@@ -11,6 +11,9 @@ from app.history import INDIA
 from app.main import engine
 from app.metrics import Filters, statement
 
+output = Path("local/benchmarks")
+output.mkdir(parents=True, exist_ok=True)
+
 at = "2026-12-15T00:00:00Z"
 c = httpx.Client(base_url=os.getenv("API_URL", "http://127.0.0.1:8765"), timeout=30)
 out = {}
@@ -50,6 +53,6 @@ with engine.connect() as conn:
         .scalars()
         .all()
     )
-    Path("docs/plan.txt").write_text("\n".join(rows))
+    (output / "plan.txt").write_text("\n".join(rows))
     print(rows[-1])
-Path("docs/latency.json").write_text(json.dumps(out, indent=2))
+(output / "latency.json").write_text(json.dumps(out, indent=2))

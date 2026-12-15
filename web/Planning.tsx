@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Explain } from "./Help";
 import { Plot } from "./Visual";
 import { useData, stamp } from "./api";
-import { download } from "./Investigation";
+import { download } from "./download";
 import { compactCurrency, exactINR } from "./format";
 import {
   knobs,
