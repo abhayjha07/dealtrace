@@ -236,3 +236,11 @@ def transitions(filters: Filters):
 
     with engine.connect() as conn:
         return movement(conn, filters)
+
+
+@app.get("/forecast")
+def forecast_months(batch: str, as_of: AwareDatetime):
+    from .forecast import forecast
+
+    with engine.connect() as conn:
+        return forecast(conn, as_of, batch)
