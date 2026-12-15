@@ -9,6 +9,7 @@ from .analyst import Question, answer
 from .db import deals, engine, events
 from .history import INDIA, compare, snapshots
 from .imports import import_batch
+from .metrics import Filters, measure
 
 app = FastAPI(title="DealTrace")
 
@@ -160,3 +161,28 @@ def analyst(deal_id: str, question: Question):
         comparison(deal_id, question.as_of) if question.focus == "comparison" else None
     )
     return answer(question, view, cohort)
+
+
+@app.post("/metrics")
+def metrics(filters: Filters, records: bool = False):
+    with engine.connect() as conn:
+        return measure(conn, filters, records)
+
+
+@app.get("/sources")
+def sources():
+    import json
+
+    report = Path("local/sources.json")
+    with engine.connect() as conn:
+        rows = conn.execute(
+            sa.text("""
+        select b.*,d.deals,e.events from import_batches b
+        join (select batch_id,count(*) deals from opportunities group by batch_id)d on d.batch_id=b.id
+        left join (select batch_id,count(*) events from deal_events group by batch_id)e on e.batch_id=b.id
+        order by imported_at desc""")
+        ).mappings()
+        return {
+            "quality": json.loads(report.read_text()) if report.exists() else {},
+            "history": [dict(r) for r in rows],
+        }

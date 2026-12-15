@@ -1,0 +1,118 @@
+"""A single event-time population for charts, business questions and drill-through."""
+
+from datetime import date
+from typing import Literal
+
+import sqlalchemy as sa
+from pydantic import AwareDatetime, BaseModel, Field
+
+from .history import INDIA, VISIBLE
+
+DIMS = ("industry", "product", "team", "rep", "region", "channel", "stage")
+GROUPS = (*DIMS, "month", "quarter", "band", "age", "reason", "outcome")
+
+
+class Filters(BaseModel):
+    batch: str = INDIA
+    as_of: AwareDatetime
+    start: date | None = None
+    end: date | None = None
+    industry: str = ""
+    product: str = ""
+    team: str = ""
+    rep: str = ""
+    region: str = ""
+    channel: str = ""
+    stage: str = ""
+    outcome: str = ""
+    month: str = ""
+    quarter: str = ""
+    band: str = ""
+    age: str = ""
+    reason: str = ""
+    minimum: float = Field(0, ge=0, allow_inf_nan=False)
+    maximum: float | None = Field(None, ge=0, allow_inf_nan=False)
+    q: str = ""
+    page: int = Field(1, ge=1, le=100000)
+    sort: Literal["amount", "opened", "idle", "name", "stage", "id"] = "opened"
+    descending: bool = True
+    stalled: bool = False
+    incomplete: bool = False
+
+
+def statement(f, records=False):
+    # Identifiers come only from the fixed dimension list and validated sort enum.
+    where = ["true"]
+    params = f.model_dump()
+    params.update(cutoff=f.as_of, skip=(f.page - 1) * 25)
+    for key in GROUPS:
+        if params[key]:
+            where.append(f"coalesce({key},'Unknown')=:{key}")
+    if f.start:
+        where.append("opened::date >= :start")
+    if f.end:
+        where.append("opened::date <= :end")
+    if f.minimum:
+        where.append("amount >= :minimum")
+    if f.maximum is not None:
+        where.append("amount <= :maximum")
+    if f.q:
+        where.append("position(lower(:q) in lower(concat(id,' ',name)))>0")
+    if f.stalled:
+        where.append("idle>=14 and outcome is null")
+    if f.incomplete:
+        where.append("missing")
+    sql = f"""
+    with observations as (
+    select opportunity_id id,min(occurred_at) opened,max(occurred_at) touched,
+        max(occurred_at) filter(where stage is not null) changed,
+        max(occurred_at) filter(where kind in ('won','lost')) closed,
+        max(kind) filter(where kind in ('won','lost')) outcome,
+        max(detail) filter(where kind='lost') reason,
+        (array_agg(name order by occurred_at desc,recorded_at desc,id desc) filter(where name is not null))[1] name,
+        (array_agg(stage order by occurred_at desc,recorded_at desc,id desc) filter(where stage is not null))[1] stage,
+        (array_agg(amount_inr order by occurred_at desc,recorded_at desc,id desc) filter(where amount_inr is not null))[1] amount,
+        count(*) entries
+    from deal_events where batch_id=:batch and {VISIBLE} group by opportunity_id),
+    base as (
+    select o.*,p.industry,p.product,p.rep,p.region,p.channel,p.team,
+    to_char(opened,'YYYY-MM') as month,to_char(opened,'YYYY-"Q"Q') as quarter,
+    case when amount is null then null when amount<500000 then '1 · Under 5L' when amount<1500000 then '2 · 5–15L' when amount<3000000 then '3 · 15–30L' else '4 · 30L+' end band,
+    case when closed is not null then 'Closed' when changed is null then null when :cutoff-changed<interval '14 days' then '01–13d' when :cutoff-changed<interval '30 days' then '14–29d' else '30d+' end age,
+    floor(extract(epoch from (:cutoff-touched))/86400)::int idle,
+    extract(epoch from (closed-opened))/86400 cycle,
+    amount is null or stage is null or name is null or (p.id is not null and (p.authority is null or p.budget is null or p.competition is null)) missing
+    from observations o left join opening_profiles p on p.id=o.id
+    and exists(select 1 from deal_events e where e.id=p.source_event and e.occurred_at<=:cutoff and e.recorded_at<=:cutoff)),
+    population as materialized (select * from base where {" and ".join(where)})
+    """
+    if records:
+        sql += f"""select *,count(*) over() total from population order by {f.sort} {"desc" if f.descending else "asc"} nulls last,id limit 25 offset :skip"""
+    else:
+        labels = " ".join(f"when grouping({k})=0 then '{k}'" for k in GROUPS)
+        keys = ",".join(GROUPS)
+        sql += f"""select case {labels} else 'total' end dimension,
+        coalesce({keys},'Unknown') label,count(*) n,
+        count(*) filter(where outcome='won') wins,count(closed) known,
+        count(*) filter(where outcome is null and idle>=14) stalled,
+        count(*) filter(where missing) missing,
+        sum(amount) pipeline,sum(amount) filter(where outcome is null) active,
+        sum(amount) filter(where outcome='won') revenue,
+        max(amount) filter(where outcome='won') biggest,
+        avg(amount) average,percentile_cont(.5) within group(order by amount) median,
+        avg(cycle) cycle,percentile_cont(.5) within group(order by cycle) median_cycle
+        from population group by grouping sets((),{keys}) order by dimension,label"""
+    return sql, params
+
+
+def measure(conn, f, records=False):
+    conn.execute(sa.text("SET LOCAL TIME ZONE 'UTC'"))
+    sql, params = statement(f, records)
+    rows = [dict(r) for r in conn.execute(sa.text(sql), params).mappings()]
+    if records:
+        return rows
+    result = {}
+    for row in rows:
+        key = row.pop("dimension")
+        result.setdefault(key, []).append(row)
+    return result

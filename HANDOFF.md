@@ -34,3 +34,4 @@ GET /health, GET /samples/{file}, POST /demo, POST /import, GET /opportunities a
 
 ## Intelligence track
 Recovery branch checkpoint/1c12211. Run alembic upgrade head then python -m app.prepare for the pinned public files and fictional Indian batch. Profiles attach to first evidence. Comparisons require the same batch. Raw data stays in ignored local/.
+Analytics milestone: POST /metrics uses UTC first-observation cohorts, /sources exposes local provenance. See docs/plan.txt.

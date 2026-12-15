@@ -85,7 +85,18 @@ def generate(n=10000):
     deals, events = csv.writer(op), csv.writer(ev)
     deals.writerow(["id", "name", "amount_inr", "stage", "outcome", "is_demo"])
     events.writerow(
-        ["id", "opportunity_id", "occurred_at", "recorded_at", "kind", "detail", "name", "amount_inr", "stage", "is_demo"]
+        [
+            "id",
+            "opportunity_id",
+            "occurred_at",
+            "recorded_at",
+            "kind",
+            "detail",
+            "name",
+            "amount_inr",
+            "stage",
+            "is_demo",
+        ]
     )
     rows = []
     for i in range(n):
@@ -108,10 +119,25 @@ def generate(n=10000):
         )
         name = (
             pick(
-                ["Avani", "Kaveri", "Nila", "Aroha", "Vistaar", "Navya", "Mandar", "Satara", "Mira", "Kanak", "Aarav", "Raahi"]
+                [
+                    "Avani",
+                    "Kaveri",
+                    "Nila",
+                    "Aroha",
+                    "Vistaar",
+                    "Navya",
+                    "Mandar",
+                    "Satara",
+                    "Mira",
+                    "Kanak",
+                    "Aarav",
+                    "Raahi",
+                ]
             )
             + " "
-            + pick(["Bridge", "Nexus", "Peak", "Grid", "Harbour", "Grove", "Arc", "Orbit"])
+            + pick(
+                ["Bridge", "Nexus", "Peak", "Grid", "Harbour", "Grove", "Arc", "Orbit"]
+            )
             + " "
             + industry
             + " "
@@ -131,25 +157,36 @@ def generate(n=10000):
         budget, authority, competition = [
             pick(["Yes", "No", "Yes", None]) for _ in range(3)
         ]
-        rep = ["Aditi", "Kabir", "Neha", "Ishaan", "Mira", "Tejas", "Kavya", "Rohan", "Anand", "Leela", "Zoya", "Dev"][
-            team * 3 + rng.randrange(3)
-        ]
+        rep = [
+            "Aditi",
+            "Kabir",
+            "Neha",
+            "Ishaan",
+            "Mira",
+            "Tejas",
+            "Kavya",
+            "Rohan",
+            "Anand",
+            "Leela",
+            "Zoya",
+            "Dev",
+        ][team * 3 + rng.randrange(3)]
         region = ["North", "South", "West", "East"][team]
         rows.append(
-            dict(
-                id=key,
-                industry=industry,
-                product=product,
-                team=region + " field",
-                region=region,
-                rep=rep,
-                channel=channel,
-                size=size,
-                budget=budget,
-                authority=authority,
-                competition=competition,
-                source_event=key + "-0",
-            )
+            {
+                "id": key,
+                "industry": industry,
+                "product": product,
+                "team": region + " field",
+                "region": region,
+                "rep": rep,
+                "channel": channel,
+                "size": size,
+                "budget": budget,
+                "authority": authority,
+                "competition": competition,
+                "source_event": key + "-0",
+            }
         )
         fit = (
             rng.gauss(0, 1.1)

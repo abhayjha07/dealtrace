@@ -1,0 +1,72 @@
+Sort  (cost=60412.25..60418.76 rows=2601 width=728) (actual time=126.222..126.226 rows=120 loops=1)
+  Sort Key: (CASE WHEN (GROUPING(population.industry) = 0) THEN 'industry'::text WHEN (GROUPING(population.product) = 0) THEN 'product'::text WHEN (GROUPING(population.team) = 0) THEN 'team'::text WHEN (GROUPING(population.rep) = 0) THEN 'rep'::text WHEN (GROUPING(population.region) = 0) THEN 'region'::text WHEN (GROUPING(population.channel) = 0) THEN 'channel'::text WHEN (GROUPING(population.stage) = 0) THEN 'stage'::text WHEN (GROUPING(population.month) = 0) THEN 'month'::text WHEN (GROUPING(population.quarter) = 0) THEN 'quarter'::text WHEN (GROUPING(population.band) = 0) THEN 'band'::text WHEN (GROUPING(population.age) = 0) THEN 'age'::text WHEN (GROUPING(population.reason) = 0) THEN 'reason'::text WHEN (GROUPING(population.outcome) = 0) THEN 'outcome'::text ELSE 'total'::text END), (COALESCE(population.industry, population.product, population.team, population.rep, population.region, population.channel, population.stage, population.month, population.quarter, population.band, population.age, population.reason, population.outcome, 'Unknown'::text))
+  Sort Method: quicksort  Memory: 45kB
+  Buffers: shared hit=4224
+  CTE population
+    ->  Hash Left Join  (cost=3895.91..16453.00 rows=9847 width=421) (actual time=10.993..58.392 rows=10000 loops=1)
+          Hash Cond: (deal_events.opportunity_id = p.id)
+          Buffers: shared hit=4224
+          ->  GroupAggregate  (cost=1.23..12004.44 rows=9847 width=207) (actual time=0.022..40.018 rows=10000 loops=1)
+                Group Key: deal_events.opportunity_id
+                Buffers: shared hit=2229
+                ->  Incremental Sort  (cost=1.23..9126.65 rows=77299 width=115) (actual time=0.017..23.623 rows=77313 loops=1)
+                      Sort Key: deal_events.opportunity_id, deal_events.occurred_at DESC, deal_events.recorded_at DESC, deal_events.id DESC
+                      Presorted Key: deal_events.opportunity_id
+                      Full-sort Groups: 2165  Sort Method: quicksort  Average Memory: 28kB  Peak Memory: 28kB
+                      Buffers: shared hit=2229
+                      ->  Index Scan using ix_batch_history on deal_events  (cost=0.42..6814.54 rows=77299 width=115) (actual time=0.005..7.386 rows=77313 loops=1)
+                            Index Cond: (batch_id = 'd225d7f77358f30899dafbdf40b2ed5f50d3d64d533fb0912c970017352ce8bd'::text)
+                            Filter: ((occurred_at <= '2026-12-15 08:19:17.568144+05:30'::timestamp with time zone) AND (recorded_at <= '2026-12-15 08:19:17.568144+05:30'::timestamp with time zone))
+                            Buffers: shared hit=2229
+          ->  Hash  (cost=3769.71..3769.71 rows=9998 width=66) (actual time=10.960..10.960 rows=10000 loops=1)
+                Buckets: 16384  Batches: 1  Memory Usage: 1144kB
+                Buffers: shared hit=1995
+                ->  Hash Join  (cost=374.00..3769.71 rows=9998 width=66) (actual time=2.010..9.672 rows=10000 loops=1)
+                      Hash Cond: (e.id = p.source_event)
+                      Buffers: shared hit=1995
+                      ->  Seq Scan on deal_events e  (cost=0.00..3005.83 rows=77307 width=10) (actual time=0.002..4.075 rows=77322 loops=1)
+                            Filter: ((occurred_at <= '2026-12-15 08:19:17.568144+05:30'::timestamp with time zone) AND (recorded_at <= '2026-12-15 08:19:17.568144+05:30'::timestamp with time zone))
+                            Buffers: shared hit=1846
+                      ->  Hash  (cost=249.00..249.00 rows=10000 width=76) (actual time=2.006..2.006 rows=10000 loops=1)
+                            Buckets: 16384  Batches: 1  Memory Usage: 1242kB
+                            Buffers: shared hit=149
+                            ->  Seq Scan on opening_profiles p  (cost=0.00..249.00 rows=10000 width=76) (actual time=0.001..0.741 rows=10000 loops=1)
+                                  Buffers: shared hit=149
+  ->  GroupAggregate  (cost=3041.07..43811.71 rows=2601 width=728) (actual time=67.180..126.170 rows=120 loops=1)
+        Group Key: population.industry
+        Group Key: ()
+        Sort Key: population.product
+          Group Key: population.product
+        Sort Key: population.team
+          Group Key: population.team
+        Sort Key: population.rep
+          Group Key: population.rep
+        Sort Key: population.region
+          Group Key: population.region
+        Sort Key: population.channel
+          Group Key: population.channel
+        Sort Key: population.stage
+          Group Key: population.stage
+        Sort Key: population.month
+          Group Key: population.month
+        Sort Key: population.quarter
+          Group Key: population.quarter
+        Sort Key: population.band
+          Group Key: population.band
+        Sort Key: population.age
+          Group Key: population.age
+        Sort Key: population.reason
+          Group Key: population.reason
+        Sort Key: population.outcome
+          Group Key: population.outcome
+        Buffers: shared hit=4224
+        ->  Sort  (cost=3041.07..3065.68 rows=9847 width=493) (actual time=66.286..66.498 rows=10000 loops=1)
+              Sort Key: population.industry
+              Sort Method: quicksort  Memory: 2116kB
+              Buffers: shared hit=4224
+              ->  CTE Scan on population  (cost=0.00..196.94 rows=9847 width=493) (actual time=10.995..63.901 rows=10000 loops=1)
+                    Buffers: shared hit=4224
+Planning:
+  Buffers: shared hit=8
+Planning Time: 0.249 ms
+Execution Time: 126.434 ms
