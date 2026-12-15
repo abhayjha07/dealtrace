@@ -67,6 +67,7 @@ def features(profile, events):
 
 def india():
     with engine.connect() as c:
+        c.execute(sa.text("SET LOCAL TIME ZONE 'UTC'"))
         profiles = c.execute(sa.text("select * from opening_profiles")).mappings().all()
         rows = c.execute(
             sa.text(
@@ -181,6 +182,7 @@ def metrics(y, p):
             bins.append([float(p[mask].mean()), float(y[mask].mean()), int(mask.sum())])
     return {
         "auc": m.roc_auc_score(y, p),
+        "ap": m.average_precision_score(y, p),
         "pr": m.auc(recall, precision),
         "precision": m.precision_score(y, pred, zero_division=0),
         "recall": m.recall_score(y, pred, zero_division=0),
@@ -271,8 +273,11 @@ def train(name):
             samples.append(m.roc_auc_score(actual[ids], pool.prob.to_numpy()[ids]))
         interval = np.quantile(samples, [0.025, 0.975]).tolist()
     provenance = json.loads((ROOT / "sources.json").read_text())[name]
+    feature_hash = hashlib.sha256(
+        pd.util.hash_pandas_object(x.assign(target=y), index=True).values.tobytes()
+    ).hexdigest()
     version = hashlib.sha256(
-        Path(__file__).read_bytes() + provenance["sha"].encode()
+        Path(__file__).read_bytes() + provenance["sha"].encode() + feature_hash.encode()
     ).hexdigest()[:12]
     path = ROOT / (name + "-" + version + ".joblib")
     joblib.dump((model, coef, x.loc[train].mode().iloc[0].to_dict()), path)
@@ -283,6 +288,9 @@ def train(name):
     }
     return {
         "auc_interval": interval,
+        "feature_hash": feature_hash,
+        "configuration": {k: v.get_params() for k, v in MODELS.items()},
+        "threshold": 0.5,
         "name": name,
         "version": version,
         "sha": hashlib.sha256(path.read_bytes()).hexdigest(),

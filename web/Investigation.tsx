@@ -18,7 +18,13 @@ type Prediction = {
   baseline: number;
   model: string;
   version: string;
-  factors: { key: string; value: string; source: string; delta: number }[];
+  factors: {
+    key: string;
+    value: string;
+    source: string;
+    log_odds: number;
+    delta: number;
+  }[];
 };
 export function Waterfall({ id, at, jump }: Context) {
   const { data: d, status } = useData<Prediction>(
@@ -53,7 +59,15 @@ export function Waterfall({ id, at, jump }: Context) {
                 key={f.key}
                 className="factor"
                 onClick={() => jump(f.source)}
-                title={f.source + " · " + f.key + " = " + f.value}
+                title={
+                  f.source +
+                  " · " +
+                  f.key +
+                  " = " +
+                  f.value +
+                  " · Δ log odds " +
+                  f.log_odds.toFixed(3)
+                }
               >
                 <span>
                   {f.key} · {f.value}
@@ -93,13 +107,14 @@ export function Inspector({
   id: string;
   selected: string;
 }) {
-  const [zoom, set] = useState(1),
-    [draft, move] = useState(Date.parse(at));
+  const [zoom, set] = useState(1);
   const drawer = useRef<HTMLDialogElement>(null);
   const sorted = [...data.events].sort(
     (a, b) => Date.parse(a.recorded_at) - Date.parse(b.recorded_at),
   );
   const first = Date.parse(sorted[0]?.recorded_at ?? at);
+  const last = Date.parse(sorted.at(-1)?.recorded_at ?? at);
+  const [draft, move] = useState(last);
   const ev = data.events.find((e) => e.id === selected);
   return (
     <div className="inspector">
@@ -107,7 +122,7 @@ export function Inspector({
         <>
           <div className="row">
             <span className="kicker">
-              Recorded time · {stamp(new Date(draft).toISOString())}
+              Playhead · {stamp(new Date(draft).toISOString())}
             </span>
             <button
               disabled={zoom === 1}
@@ -130,7 +145,7 @@ export function Inspector({
                 aria-label="Historical playhead"
                 type="range"
                 min={first}
-                max={Date.parse(at)}
+                max={last}
                 step="1"
                 value={draft}
                 onChange={(e) => move(+e.target.value)}
@@ -144,7 +159,7 @@ export function Inspector({
                     style={{
                       left:
                         (100 * (Date.parse(e.recorded_at) - first)) /
-                          Math.max(1, Date.parse(at) - first) +
+                          Math.max(1, last - first) +
                         "%",
                     }}
                   />

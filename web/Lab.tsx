@@ -4,6 +4,7 @@ import { Plot } from "./Charts";
 import { download } from "./Investigation";
 type Metric = {
   auc: number;
+  ap: number;
   pr: number;
   precision: number;
   recall: number;
@@ -70,7 +71,7 @@ export function Lab() {
               "Synthetic replay · chronological holdout",
               "Fictional · account & time holdout",
               "Anonymized · grouped cross-validation",
-            ][index]
+            ][["India", "Maven", "Salvirt"].indexOf(d.name)]
           }
         </div>
         <h1>
@@ -82,14 +83,15 @@ export function Lab() {
             "95% bootstrap interval " +
               d.auc_interval.map((v) => v.toFixed(3)).join("–") +
               "."}{" "}
-          No production validation.
+          No production validation. Trapezoidal PR-AUC can overstate tied
+          scores. Compare average precision for the constant baseline.
         </p>
         <div className="tools">
           {[
             d.rows + " rows",
             s.train + " train",
             s.validation + " validation",
-            s.test + " test" + (index === 2 ? " · first fold" : ""),
+            s.test + " test" + (d.name === "Salvirt" ? " · first fold" : ""),
             (100 * d.coverage).toFixed(1) + "% evaluated",
             (d.prevalence * 100).toFixed(1) + "% positive",
           ].map((t) => (
@@ -104,6 +106,7 @@ export function Lab() {
                   "Classifier",
                   "ROC-AUC",
                   "PR-AUC",
+                  "Avg precision",
                   "Precision",
                   "Recall",
                   "F1",
@@ -123,6 +126,7 @@ export function Lab() {
                   {[
                     r.auc,
                     r.pr,
+                    r.ap,
                     r.precision,
                     r.recall,
                     r.f1,

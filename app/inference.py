@@ -2,7 +2,7 @@
 
 import hashlib
 import json
-from datetime import timedelta
+from datetime import UTC, timedelta
 from functools import lru_cache
 from pathlib import Path
 
@@ -45,7 +45,7 @@ def forecast(conn, key, cutoff):
     )
     if not history or history[0]["recorded_at"] + timedelta(days=14) > cutoff:
         return {"unavailable": "14 recorded days of history required."}
-    if (history[0]["recorded_at"] + timedelta(days=14)).year < 2026:
+    if (history[0]["recorded_at"] + timedelta(days=14)).astimezone(UTC).year < 2026:
         return {
             "unavailable": "Day 14 precedes the model’s January 2026 eligibility window."
         }
@@ -70,9 +70,11 @@ def forecast(conn, key, cutoff):
     path = [base]
     for k, v in values.items():
         path.append({**path[-1], k: v})
-    probs = calibrate(
-        model.predict_proba(pd.DataFrame(path)[report["features"]])[:, 1], coef
-    )
+    frame = pd.DataFrame(path)[report["features"]]
+    # For a linear classifier this is the exact additive log-odds difference
+    # from replacing one one-hot feature block, including the calibration slope.
+    logits = model.decision_function(frame) * coef[0] + coef[1]
+    probs = calibrate(model.predict_proba(frame)[:, 1], coef)
     return {
         "at": at,
         "model": report["model"],
@@ -84,6 +86,7 @@ def forecast(conn, key, cutoff):
                 "key": k,
                 "value": v,
                 "source": refs[k],
+                "log_odds": float(logits[i + 1] - logits[i]),
                 "delta": float(probs[i + 1] - probs[i]),
             }
             for i, (k, v) in enumerate(values.items())

@@ -164,7 +164,7 @@ export default function Analysis({
           <option value="warnings">Which warning signs were visible?</option>
           <option value="changes">What changed in this deal?</option>
           <option value="prediction">Explain this prediction</option>
-          <option value="peers">Show similar won opportunities</option>
+          <option value="peers">Which similar deals succeeded?</option>
           <option value="before">What was known before proposal?</option>
           <option value="comparison">How do similar deals compare?</option>
         </select>
