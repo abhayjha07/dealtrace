@@ -33,11 +33,13 @@ import {
   Menu,
   RotateCcw,
   ExternalLink,
-  ArrowRight,
 } from "lucide-react";
 import "@fontsource-variable/inter/index.css";
 import "./tokens.css";
 import "./app.css";
+import { Help, type HelpMode } from "./Help";
+import { readPreference, remember, welcomeKey } from "./preferences";
+const Guide = lazy(() => import("./Guide"));
 
 import { api, useData, stamp } from "./api";
 import {
@@ -262,7 +264,7 @@ function Importer({
 
 function preferences(batch: string): Scope {
   try {
-    const v = JSON.parse(localStorage.getItem("filters-" + batch) || "{}");
+    const v = JSON.parse(readPreference("filters-v2-" + batch) || "{}");
     return v && typeof v === "object" && !Array.isArray(v) ? v : {};
   } catch {
     return {};
@@ -313,13 +315,46 @@ function Shell({ initial }: { initial: Sources }) {
   const [notice, tell] = useState("");
   const [busy, set] = useState(false);
 
-  const [dark, theme] = useState(() => localStorage.theme === "dark");
-  const [mini, collapse] = useState(() => localStorage.sidebar === "mini");
+  const [dark, theme] = useState(() => readPreference("theme") === "dark");
+  const [mini, collapse] = useState(() => readPreference("sidebar") === "mini");
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [cutoffOpen, setCutoffOpen] = useState(false);
-  const [helpOpen, setHelpOpen] = useState(false);
+  const fixtures = sources.history.filter(
+    (h) => h.is_demo && (h.id === INDIA || h.id === DEMO),
+  );
+  const original = fixtures.some((h) => h.id === DEMO);
+  const [help, setHelp] = useState<HelpMode | undefined>(() =>
+    original &&
+    generated &&
+    !boot.cut &&
+    !boot.deal &&
+    !readPreference(welcomeKey)
+      ? "welcome"
+      : undefined,
+  );
+  function show(mode?: HelpMode) {
+    remember(welcomeKey, "seen");
+    setHelp(mode);
+  }
+  function jump(dest: string, key = "") {
+    const next = key === "D101" ? DEMO : INDIA;
+    setBatch(next);
+    choose(key);
+    setCut("");
+    setScope({});
+    setPage(dest);
+    setHelp(undefined);
+    tell("");
+    setMobileNavOpen(false);
+    setCutoffOpen(false);
+    palette.current?.close();
+    syncHistory(dest, key, "", next);
+    window.scrollTo(0, 0);
+  }
   const [query, search] = useState("");
-  const [scope, setScope] = useState<Scope>(() => preferences(batch));
+  const [scope, setScope] = useState<Scope>(() =>
+    boot.cut ? {} : preferences(batch + ":" + boot.page),
+  );
   const palette = useRef<HTMLDialogElement>(null);
 
   const source = generated ? batch : batch || sources.history[0]?.id || DEMO;
@@ -327,7 +362,7 @@ function Shell({ initial }: { initial: Sources }) {
   // Sync theme to document & theme-color meta
   useEffect(() => {
     document.documentElement.dataset.theme = dark ? "dark" : "light";
-    localStorage.theme = dark ? "dark" : "light";
+    remember("theme", dark ? "dark" : "light");
     const meta = document.querySelector('meta[name="theme-color"]');
     if (meta) meta.setAttribute("content", dark ? "#0b0d12" : "#f7f7f5");
   }, [dark]);
@@ -351,9 +386,19 @@ function Shell({ initial }: { initial: Sources }) {
     function onPop() {
       const parsed = parseHash(generated);
       setPage(parsed.page);
-      if (parsed.deal !== undefined) choose(parsed.deal);
+      choose(parsed.deal ?? "");
+      const next =
+        parsed.batch && sources.history.some((h) => h.id === parsed.batch)
+          ? parsed.batch
+          : generated
+            ? INDIA
+            : "";
+      setBatch(next);
+      setScope(parsed.cut ? {} : preferences(next + ":" + parsed.page));
+      setHelp(undefined);
+      setCutoffOpen(false);
       setCut(parsed.cut ?? "");
-      if (parsed.batch !== undefined) setBatch(parsed.batch);
+
       setMobileNavOpen(false);
     }
     window.addEventListener("popstate", onPop);
@@ -362,11 +407,12 @@ function Shell({ initial }: { initial: Sources }) {
       window.removeEventListener("popstate", onPop);
       window.removeEventListener("hashchange", onPop);
     };
-  }, [generated]);
+  }, [generated, sources]);
 
   // Keyboard shortcuts: Cmd/Ctrl+K command palette, [ toggle sidebar, Alt+1..9 jump
   useEffect(() => {
     const listener = (e: KeyboardEvent) => {
+      if (document.querySelector("dialog[open]")) return;
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
         search("");
@@ -381,7 +427,7 @@ function Shell({ initial }: { initial: Sources }) {
       if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
       if (e.key === "[" && !e.metaKey && !e.ctrlKey && !e.altKey) {
         collapse((prev) => {
-          localStorage.sidebar = !prev ? "mini" : "full";
+          remember("sidebar", !prev ? "mini" : "full");
           return !prev;
         });
       }
@@ -389,7 +435,7 @@ function Shell({ initial }: { initial: Sources }) {
         const dest = DESTINATIONS[Number(e.key) - 1];
         if (dest) {
           e.preventDefault();
-          go(dest.name);
+          navigate(dest.name);
         }
       }
     };
@@ -399,7 +445,7 @@ function Shell({ initial }: { initial: Sources }) {
 
   function update(v: Scope) {
     setScope(v);
-    if (!cut) localStorage.setItem("filters-" + batch, JSON.stringify(v));
+    if (!cut) remember("filters-v2-" + batch + ":" + page, JSON.stringify(v));
   }
 
   function change(v: string) {
@@ -417,18 +463,22 @@ function Shell({ initial }: { initial: Sources }) {
     setBatch(b);
     choose("");
     setCut("");
-    setScope(preferences(b));
+    setScope(preferences(b + ":" + page));
     refresh(__DEMO__ ? "2026-12-15T00:00:00Z" : new Date().toISOString());
     tell("");
     syncHistory(page, "", "", b);
   }
 
+  function navigate(p: string) {
+    if (p !== page) setScope(cut ? {} : preferences(batch + ":" + p));
+    go(p);
+  }
   function go(p: string) {
     setPage(p);
     tell("");
     setMobileNavOpen(false);
     setCutoffOpen(false);
-    setHelpOpen(false);
+    setHelp(undefined);
     window.scrollTo(0, 0);
     palette.current?.close();
     syncHistory(p, id, cut, batch);
@@ -445,13 +495,14 @@ function Shell({ initial }: { initial: Sources }) {
 
   async function finish(message: string, b: string) {
     open(false);
+    choose("");
     setBatch(b);
     setCut("");
-    setScope(preferences(b));
+    setScope(preferences(b + ":" + page));
     setPage("Deal Autopsy");
     tell(message);
     replace(await api("/sources"));
-    syncHistory("Deal Autopsy", id, "", b);
+    syncHistory("Deal Autopsy", "", "", b);
   }
 
   async function load() {
@@ -477,6 +528,25 @@ function Shell({ initial }: { initial: Sources }) {
 
   return (
     <div className={"app-shell " + (mini ? "collapsed" : "")}>
+      {help &&
+        (help === "tour" || help === "case" ? (
+          <Suspense
+            fallback={<button onClick={() => show()}>Skip tour</button>}
+          >
+            <Guide mode={help} jump={jump} exit={() => show()} />
+          </Suspense>
+        ) : (
+          <Help
+            key={help}
+            mode={help}
+            show={show}
+            india={generated}
+            original={original}
+            deals={fixtures.reduce((n, h) => n + h.deals, 0)}
+            events={fixtures.reduce((n, h) => n + h.events, 0)}
+            jump={jump}
+          />
+        ))}
       {mobileNavOpen && (
         <div
           className="mobile-backdrop"
@@ -523,7 +593,7 @@ function Shell({ initial }: { initial: Sources }) {
                       className={"nav-item " + (restricted ? "restricted" : "")}
                       title={item.name}
                       aria-current={active ? "page" : undefined}
-                      onClick={() => go(item.name)}
+                      onClick={() => navigate(item.name)}
                     >
                       <Icon />
                       <span>{item.name}</span>
@@ -575,7 +645,7 @@ function Shell({ initial }: { initial: Sources }) {
               title="Toggle sidebar ([)"
               aria-label="Toggle sidebar"
               onClick={() => {
-                localStorage.sidebar = mini ? "full" : "mini";
+                remember("sidebar", mini ? "full" : "mini");
                 collapse(!mini);
               }}
             >
@@ -628,7 +698,7 @@ function Shell({ initial }: { initial: Sources }) {
                 aria-expanded={cutoffOpen}
                 onClick={() => {
                   setCutoffOpen(!cutoffOpen);
-                  setHelpOpen(false);
+                  setHelp(undefined);
                 }}
               >
                 <Clock3 />
@@ -759,79 +829,15 @@ function Shell({ initial }: { initial: Sources }) {
                 className="ghost"
                 title="Guided walkthroughs & help"
                 aria-label="Guided walkthroughs and help"
-                aria-expanded={helpOpen}
+                aria-expanded={!!help}
                 onClick={() => {
-                  setHelpOpen(!helpOpen);
+                  show("help");
                   setCutoffOpen(false);
                 }}
               >
                 <HelpCircle />
               </button>
-              {helpOpen && (
-                <div
-                  className="popover-panel"
-                  role="dialog"
-                  aria-label="Guided tours"
-                >
-                  <div className="row-between">
-                    <strong>Guided Fictional Walkthroughs</strong>
-                    <button
-                      type="button"
-                      className="ghost"
-                      onClick={() => setHelpOpen(false)}
-                    >
-                      <X />
-                    </button>
-                  </div>
-                  <p className="muted" style={{ fontSize: 12 }}>
-                    Explore DealTrace using the synthetic 10,004-deal fictional
-                    dataset:
-                  </p>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setHelpOpen(false);
-                      switchBatch(DEMO);
-                      inspect("D101");
-                    }}
-                  >
-                    1 · Rewind D101 (Lotus Logistics) <ArrowRight />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setHelpOpen(false);
-                      switchBatch(INDIA);
-                      inspect("IN00003");
-                    }}
-                  >
-                    2 · Explain IN00003 day-14 score <ArrowRight />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setHelpOpen(false);
-                      switchBatch(INDIA);
-                      go("Forecast");
-                    }}
-                  >
-                    3 · Replay 35-month revenue forecast <ArrowRight />
-                  </button>
-                  <div
-                    className="muted"
-                    style={{
-                      borderTop: "1px solid var(--line)",
-                      paddingTop: 8,
-                      fontSize: 11.5,
-                    }}
-                  >
-                    Shortcuts: <code>⌘K</code> palette · <code>[</code> sidebar
-                    · <code>Alt+1–9</code> views
-                  </div>
-                </div>
-              )}
             </div>
-
             {/* Theme Toggle */}
             <button
               type="button"
@@ -1025,7 +1031,7 @@ function Shell({ initial }: { initial: Sources }) {
                   )
                 ) {
                   e.preventDefault();
-                  go(
+                  navigate(
                     DESTINATIONS.find(
                       (d) => d.name.toLowerCase() === query.toLowerCase(),
                     )!.name,
@@ -1034,7 +1040,7 @@ function Shell({ initial }: { initial: Sources }) {
                 }
                 if (e.key === "Enter" && query) {
                   e.preventDefault();
-                  update({ q: query });
+                  setScope({ q: query });
                   go("Opportunities");
                 }
               }}
@@ -1060,7 +1066,7 @@ function Shell({ initial }: { initial: Sources }) {
                 type="button"
                 key={d.name}
                 className="nav-item cmd-btn"
-                onClick={() => go(d.name)}
+                onClick={() => navigate(d.name)}
               >
                 <Icon />
                 <span>{d.name}</span>
@@ -1074,7 +1080,7 @@ function Shell({ initial }: { initial: Sources }) {
               type="button"
               className="nav-item cmd-btn"
               onClick={() => {
-                update({ q: query });
+                setScope({ q: query });
                 go("Opportunities");
               }}
             >
@@ -1100,8 +1106,7 @@ function Shell({ initial }: { initial: Sources }) {
                 type="button"
                 className="nav-item cmd-btn"
                 onClick={() => {
-                  switchBatch(DEMO);
-                  inspect("D101");
+                  jump("Deal Autopsy", "D101");
                 }}
               >
                 <ScanLine />

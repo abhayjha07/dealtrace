@@ -1,3 +1,4 @@
+import { remember } from "./preferences";
 import { useState } from "react";
 import { Bookmark, Trash2 } from "lucide-react";
 import { read, save, type Named } from "./assumptions";
@@ -18,14 +19,20 @@ export function Saved<T>({
   const [show, toggle] = useState(false);
   const [selected, pick] = useState("");
 
+  const [temporary, warn] = useState(false);
   function persist(rows: Named<T>[]) {
-    localStorage.setItem(storage, JSON.stringify(rows));
+    warn(!remember(storage, JSON.stringify(rows)));
     set(rows);
     onChange?.(rows);
   }
 
   return (
     <div className="row-inline">
+      {temporary && (
+        <span role="status">
+          Browser storage unavailable. Saved for this view only.
+        </span>
+      )}{" "}
       {list.length > 0 && (
         <>
           <select

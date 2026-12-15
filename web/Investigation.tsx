@@ -64,7 +64,10 @@ export function Waterfall({ id, at, jump }: Context) {
     <section className="card">
       <div className="card-header">
         <div>
-          <h2>Day 14 · Calibrated Model Replay</h2>
+          <h2>
+            Day 14 · Calibrated Model Replay{" "}
+            <Explain topic="Feature contribution" />
+          </h2>
           <p className="muted">
             Sequential log-odds feature contributions on eligible 2026 synthetic
             records
@@ -144,6 +147,7 @@ export function Waterfall({ id, at, jump }: Context) {
   );
 }
 
+import { Explain } from "./Help";
 export function TimelineStudio({
   id,
   data,
@@ -199,12 +203,7 @@ export function TimelineStudio({
   const [playing, setPlaying] = useState(false);
   const [speedMs, setSpeedMs] = useState(950);
   const [hoverEv, setHoverEv] = useState<EventRow | null>(null);
-  const [cutoffInput, setCutoffInput] = useState(() =>
-    new Date(at).toISOString().slice(0, 19),
-  );
-
   useEffect(() => {
-    setCutoffInput(new Date(at).toISOString().slice(0, 19));
     setPlaying(false);
     setZoom(1);
     setPanRatio(0);
@@ -318,39 +317,25 @@ export function TimelineStudio({
       <div className="row-between">
         <div>
           <h2>
-            <Clock /> Dual-Clock Investigation Timeline
+            <Clock /> Dual-Clock Investigation Timeline{" "}
+            <Explain topic="Historical cutoff" value={stamp(at)} />
           </h2>
           <p className="muted">
-            Hollow ring = event occurred · Solid node = CRM entry recorded ·
-            Amber bar = late entry lag
+            Hollow ring = event occurred{" "}
+            <Explain topic="Event occurrence time" /> · Solid node = CRM entry
+            recorded <Explain topic="Recording time" /> · Amber bar = late entry
+            lag
           </p>
         </div>
         <div className="row-inline">
-          <form
-            className="row-inline"
-            onSubmit={(e) => {
-              e.preventDefault();
-              if (!cutoffInput) return;
-              const iso = new Date(cutoffInput + "Z").toISOString();
+          <Rewind
+            key={at}
+            at={at}
+            onApplyCutoff={(v) => {
               onPreviewChange(null);
-              onApplyCutoff(iso);
+              onApplyCutoff(v);
             }}
-          >
-            <label className="field-inline">
-              <span>Cutoff UTC</span>
-              <input
-                aria-label="Cutoff UTC"
-                type="datetime-local"
-                step="1"
-                required
-                value={cutoffInput}
-                onChange={(e) => setCutoffInput(e.target.value)}
-              />
-            </label>
-            <button type="submit" className="primary">
-              Rewind
-            </button>
-          </form>
+          />
           {cut && (
             <button
               type="button"
@@ -1159,3 +1144,43 @@ export function getD101QuickCheckpoints() {
 }
 
 export { FileText, Download };
+
+export function Rewind({
+  at,
+  onApplyCutoff,
+}: {
+  at: string;
+  onApplyCutoff: (v: string) => void;
+}) {
+  const [cutoffInput, setCutoffInput] = useState(() =>
+    new Date(at).toISOString().slice(0, 19),
+  );
+
+  return (
+    <form
+      className="row-inline"
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (!cutoffInput) return;
+        const iso = new Date(cutoffInput + "Z").toISOString();
+
+        onApplyCutoff(iso);
+      }}
+    >
+      <label className="field-inline">
+        <span>Cutoff UTC</span>
+        <input
+          aria-label="Cutoff UTC"
+          type="datetime-local"
+          step="1"
+          required
+          value={cutoffInput}
+          onChange={(e) => setCutoffInput(e.target.value)}
+        />
+      </label>
+      <button type="submit" className="primary">
+        Rewind
+      </button>
+    </form>
+  );
+}

@@ -39,6 +39,7 @@ with sync_playwright() as pw:
 
         start = time.perf_counter()
         p.goto(url)
+        p.get_by_text("Explore independently", exact=True).click()
         try:
             p.locator(".kpi-grid").wait_for()
             print(
@@ -68,6 +69,9 @@ with sync_playwright() as pw:
             expect(p.locator("dialog[open]")).to_contain_text("632")
             p.get_by_label("Close drawer").click()
             nav("Overview")
+            expect(p.get_by_title("Reset all filters")).to_be_disabled()
+            nav("Opportunities")
+            expect(p.get_by_label("Search records")).to_have_value("IN00003")
             click("Reset")
             nav("Forecast")
             expect(p.locator(".kpi-grid")).to_contain_text("15.57")
@@ -92,7 +96,7 @@ with sync_playwright() as pw:
             click("1 · Rewind D101 (Lotus Logistics)")
             click("10 Jan 2026")
             expect(p.locator(".event-card")).to_have_count(2)
-            assert "payment terms" not in p.locator("main").inner_text().lower()
+            assert "payment terms" not in p.locator("body").inner_text().lower()
             with p.expect_download() as dl:
                 click("10 Jan 2026 PDF")
             assert dl.value.path().read_bytes().startswith(b"%PDF")

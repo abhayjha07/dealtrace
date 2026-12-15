@@ -1,0 +1,139 @@
+dialog.guide {
+  margin: 0;
+  width: 100%;
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  overflow: hidden;
+  border: 0;
+  padding: 0;
+  background: var(--bg);
+  border-radius: 0;
+}
+.guide-layout {
+  display: flex;
+  height: 100%;
+  flex-direction: column;
+  min-height: 0;
+}
+.guide-label {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  color: var(--accent-ink);
+  padding: 9px;
+  font-weight: 650;
+  font-size: 13px;
+  background: var(--surface);
+  z-index: 2;
+}
+.guide-stage {
+  flex: 1;
+  overflow: auto;
+  min-height: 0;
+  overscroll-behavior: contain;
+  position: relative;
+}
+.guide-content {
+  max-width: 1360px;
+  margin: auto;
+  padding: 24vh clamp(13px, 3vw, 42px) 26vh;
+}
+.case-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+}
+.case-heading h2 {
+  margin: 6px 0;
+}
+.guide-card {
+  position: relative;
+  align-self: flex-start;
+  width: min(430px, calc(100% - 16px));
+  max-height: 65dvh;
+  overflow: auto;
+  margin: 8px 0 max(8px, env(safe-area-inset-bottom));
+  padding: 10px 18px 14px;
+  background: var(--surface);
+  color: var(--ink);
+  border-radius: 16px;
+  border: 1px solid var(--accent-border);
+  box-shadow: var(--shadow-lg);
+  z-index: 3;
+  outline: 0;
+}
+.guide-card:only-child {
+  margin: auto;
+  left: auto !important;
+  max-height: 95dvh;
+}
+.guide-card progress {
+  display: block;
+  width: 100%;
+  height: 6px;
+  accent-color: var(--accent);
+  margin: 0 0 10px;
+}
+.guide-card h2 {
+  font-size: 19px;
+  letter-spacing: -0.02em;
+}
+.guide-card p {
+  margin: 5px 0 12px;
+  line-height: 1.45;
+}
+.guide-card strong {
+  font-size: 12px;
+  color: var(--accent-ink);
+}
+.guide-actions {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-bottom: 8px;
+}
+.guide-actions:empty {
+  display: none;
+}
+.guide-actions a {
+  color: var(--accent-ink);
+  font-weight: 600;
+  padding: 8px;
+}
+.guide-content .spotlight {
+  position: relative;
+  z-index: 1;
+  border-radius: 12px;
+  box-shadow:
+    0 0 0 3px var(--accent),
+    0 0 0 9999px rgb(20 23 48/0.32);
+}
+@media (max-width: 520px) {
+  .guide-card {
+    padding: 6px 12px 10px;
+  }
+  .guide-card button {
+    padding: 6px 9px;
+  }
+  .guide-card p {
+    font-size: 13px;
+  }
+  .guide-content .kpi-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .guide-content .kpi-card {
+    padding: 10px;
+  }
+  .guide-content .kpi-value {
+    font-size: 17px;
+  }
+  .guide-content .kpi-sub {
+    font-size: 11px;
+    flex-wrap: wrap;
+  }
+  .guide-label {
+    font-size: 12px;
+  }
+}

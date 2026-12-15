@@ -1,3 +1,4 @@
+import { Rewind } from "./Investigation";
 import { useState, useEffect } from "react";
 import {
   useData,
@@ -496,7 +497,10 @@ export default function DealAutopsy({
             </header>
 
             {!data ? (
-              <div className="card">{status}</div>
+              <div className="card">
+                {status}
+                <Rewind key={at} at={at} onApplyCutoff={change} />
+              </div>
             ) : (
               <>
                 {/* Signature Interactive Timeline */}

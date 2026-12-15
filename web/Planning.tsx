@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Explain } from "./Help";
 import { Plot } from "./Visual";
 import { useData, stamp } from "./api";
 import { download } from "./Investigation";
@@ -58,10 +59,12 @@ export default function Planning({
   at,
   historical,
   scenario,
+  uplift = 0,
   inspect,
 }: {
   batch: string;
   at: string;
+  uplift?: number;
   scenario: boolean;
   historical: boolean;
   inspect: (id: string) => void;
@@ -89,6 +92,7 @@ export default function Planning({
   if (scenario) {
     return (
       <Scenarios
+        uplift={uplift}
         historical={historical}
         f={f}
         storage={"scenarios-" + batch + "-" + f.month}
@@ -168,13 +172,27 @@ export default function Planning({
         <div className="kpi-card">
           <div className="kpi-top">
             <span>Expected Won Value</span>
+            <Explain
+              topic="Forecast blend"
+              value={
+                "(" +
+                compactCurrency(f.weighted) +
+                " + " +
+                compactCurrency(f.moving) +
+                ") ÷ 2 ≈ " +
+                compactCurrency(f.expected)
+              }
+            />
             <span className="pill accent">50/50</span>
           </div>
           <div className="kpi-value">
             {f.expected == null ? "Unavailable" : compactCurrency(f.expected)}
           </div>
           <div className="kpi-sub">
-            <span>Empirical 10–90% range: {interval}</span>
+            <span>
+              Empirical 10–90% range: {interval}
+              <Explain topic="Forecast uncertainty" value={interval} />
+            </span>
           </div>
         </div>
 
@@ -193,6 +211,10 @@ export default function Planning({
         <div className="kpi-card">
           <div className="kpi-top">
             <span>Trailing Realization</span>
+            <Explain
+              topic="Pipeline realization"
+              value={(100 * f.weight).toFixed(2) + "%"}
+            />
           </div>
           <div className="kpi-value tnum">
             {f.weight == null ? "—" : (100 * f.weight).toFixed(2) + "%"}
@@ -218,7 +240,9 @@ export default function Planning({
           </div>
           <div className="kpi-value">{compactCurrency(f.moving)}</div>
           <div className="kpi-sub">
-            <span>Prior 3-month actual mean</span>
+            <span>
+              Prior 3-month actual mean <Explain topic="Realized month" />
+            </span>
           </div>
         </div>
       </div>
@@ -460,15 +484,17 @@ export default function Planning({
 }
 
 function Scenarios({
+  uplift,
   f,
   storage,
   historical,
 }: {
+  uplift: number;
   f: Month;
   storage: string;
   historical: boolean;
 }) {
-  const [inputs, setInputs] = useState(initial);
+  const [inputs, setInputs] = useState({ ...initial, conversion: uplift });
   const [drafts, setDrafts] = useState<Record<string, string>>({});
   const [saved, list] = useState(() =>
     historical ? [] : read<Inputs>(storage),
@@ -548,7 +574,13 @@ function Scenarios({
           <div className="kpi-top">
             <span>Baseline Projection</span>
           </div>
-          <div className="kpi-value">{compactCurrency(f.expected)}</div>
+          <div className="kpi-value">
+            {compactCurrency(f.expected)}
+            <Explain
+              topic="Conversion rate"
+              value={inputs.conversion + "% relative uplift"}
+            />
+          </div>
           <div className="kpi-sub">
             <span>{f.month} 50/50 blend</span>
           </div>

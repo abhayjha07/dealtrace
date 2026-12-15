@@ -48,6 +48,7 @@ def walkthrough(browser_name):
 
     t = perf_counter()
     page.goto(BASE)
+    page.get_by_text("Explore independently", exact=True).click()
     page.locator(".kpi-grid").wait_for()
     print(browser_name, "KPIs", round((perf_counter() - t) * 1000))
     page.locator("canvas").first.wait_for()

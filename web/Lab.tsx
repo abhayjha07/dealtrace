@@ -49,6 +49,7 @@ const LIMITATIONS: Record<string, string> = {
     "448 retrospective B2B records with 83 exact duplicate feature rows kept grouped across folds. No event timestamps or independent temporal holdout.",
 };
 
+import { Explain, type Topic } from "./Help";
 export function Lab() {
   const { data, status } = useData<Report[]>("/models");
   const [index, pick] = useState(0);
@@ -183,7 +184,34 @@ export function Lab() {
                   "Log Loss",
                   "ECE",
                 ].map((k) => (
-                  <th key={k}>{k}</th>
+                  <th scope="col" key={k}>
+                    {k}
+                    {["ROC-AUC", "Precision", "Recall", "F1", "Brier"].includes(
+                      k,
+                    ) && (
+                      <Explain
+                        topic={
+                          (k === "F1"
+                            ? "F1 score"
+                            : k === "Brier"
+                              ? "Brier score"
+                              : k) as Topic
+                        }
+                        value={
+                          "Selected · " +
+                          (
+                            {
+                              "ROC-AUC": m.auc,
+                              Precision: m.precision,
+                              Recall: m.recall,
+                              F1: m.f1,
+                              Brier: m.brier,
+                            } as Record<string, number>
+                          )[k].toFixed(3)
+                        }
+                      />
+                    )}
+                  </th>
                 ))}
               </tr>
             </thead>
@@ -217,7 +245,10 @@ export function Lab() {
       </section>
 
       <div className="plots-grid">
-        {/* True Linear Calibration Plot */}
+        <div className="row-inline">
+          Calibration <Explain topic="Calibration" /> Model eligibility{" "}
+          <Explain topic="Model eligibility" />
+        </div>
         <Plot
           title="Calibration Curve · Selected Model"
           subtitle={`Weighted ECE ${m.ece.toFixed(3)} · Brier ${m.brier.toFixed(3)} (dot size reflects bin sample count)`}

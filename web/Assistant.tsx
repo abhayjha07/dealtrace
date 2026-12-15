@@ -46,11 +46,13 @@ const SUGGESTED_QUESTIONS = [
 ];
 
 export function Assistant({
+  guided = false,
   body,
   inspect,
   drill,
   go,
 }: {
+  guided?: boolean;
   body: string;
   inspect: (id: string) => void;
   drill: (scope: Scope) => void;
@@ -68,6 +70,9 @@ export function Assistant({
 
   useEffect(() => () => task.current?.abort(), []);
 
+  useEffect(() => {
+    if (guided) void ask(SUGGESTED_QUESTIONS[0]);
+  }, [guided]);
   function cancel() {
     task.current?.abort();
     spin(false);
@@ -95,6 +100,7 @@ export function Assistant({
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
+          local_only: guided,
           filters: parsedBody,
           question: trimmed,
           previous: latest?.context ?? "",

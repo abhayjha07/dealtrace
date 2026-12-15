@@ -1,3 +1,4 @@
+import { Explain } from "./Help";
 import { download } from "./Investigation";
 import { growth, csvCell, comparable, quarterDelta } from "./numbers.ts";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -876,198 +877,267 @@ export function Business({
           {/* KPI Strip (Overview and Analytics) */}
           {page !== "Opportunities" && (
             <div className="kpi-grid">
-              <button
-                type="button"
-                className="kpi-card"
-                onClick={() => filterAndDrill("outcome", "open")}
-                title="Drill down to open unresolved opportunities"
-              >
-                <div className="kpi-top">
-                  <span>Open Pipeline</span>
-                  <ArrowUpRight />
-                </div>
-                <div className="kpi-main">
-                  <span className="kpi-value">
-                    {compactCurrency(
-                      t.active === null ? null : Number(t.active),
-                    )}
-                  </span>
-                </div>
-                <div className="kpi-sub">
-                  <span className="tnum">
-                    {t.n === t.known
-                      ? "All filtered deals are closed"
-                      : (t.n - t.known).toLocaleString() + " unresolved"}
-                  </span>
-                  <span>View open</span>
-                </div>
-              </button>
+              <div className="explained">
+                <button
+                  type="button"
+                  className="kpi-card"
+                  onClick={() => filterAndDrill("outcome", "open")}
+                  title="Drill down to open unresolved opportunities"
+                >
+                  <div className="kpi-top">
+                    <span>Open Pipeline</span>
+                    <ArrowUpRight />
+                  </div>
+                  <div className="kpi-main">
+                    <span className="kpi-value">
+                      {compactCurrency(
+                        t.active === null ? null : Number(t.active),
+                      )}
+                    </span>
+                  </div>
+                  <div className="kpi-sub">
+                    <span className="tnum">
+                      {t.n === t.known
+                        ? "All filtered deals are closed"
+                        : (t.n - t.known).toLocaleString() + " unresolved"}
+                    </span>
+                    <span>View open</span>
+                  </div>
+                </button>
+                <Explain
+                  topic="Open pipeline"
+                  value={
+                    compactCurrency(t.active) +
+                    " · " +
+                    (t.n - t.known) +
+                    " unresolved"
+                  }
+                />
+              </div>
 
-              <button
-                type="button"
-                className="kpi-card"
-                onClick={() => filterAndDrill("outcome", "won")}
-                title="Drill down to won opportunities"
-              >
-                <div className="kpi-top">
-                  <span>Closed Revenue</span>
-                  {quarterComparison?.revDelta != null && (
-                    <span
-                      className={
-                        "delta " +
-                        (quarterComparison.revDelta >= 0 ? "up" : "down")
-                      }
-                    >
-                      {quarterComparison.revDelta >= 0 ? "+" : ""}
-                      {quarterComparison.revDelta.toFixed(1)}%
-                    </span>
-                  )}
-                </div>
-                <div className="kpi-main">
-                  <span className="kpi-value">
-                    {compactCurrency(
-                      t.revenue === null ? null : Number(t.revenue),
+              <div className="explained">
+                <button
+                  type="button"
+                  className="kpi-card"
+                  onClick={() => filterAndDrill("outcome", "won")}
+                  title="Drill down to won opportunities"
+                >
+                  <div className="kpi-top">
+                    <span>Closed Revenue</span>
+                    {quarterComparison?.revDelta != null && (
+                      <span
+                        className={
+                          "delta " +
+                          (quarterComparison.revDelta >= 0 ? "up" : "down")
+                        }
+                      >
+                        {quarterComparison.revDelta >= 0 ? "+" : ""}
+                        {quarterComparison.revDelta.toFixed(1)}%
+                      </span>
                     )}
-                  </span>
-                  <Sparkline
-                    values={monthlyCohorts
-                      .slice(0, incompleteFromIdx ?? monthlyCohorts.length)
-                      .slice(-12)
-                      .map((m) => Number(m.revenue || 0))}
-                    color="var(--positive)"
-                    label="Monthly closed won revenue sparkline"
-                  />
-                </div>
-                <div className="kpi-sub">
-                  <span className="tnum">
-                    {t.wins.toLocaleString()} recorded wins
-                  </span>
-                  {quarterComparison && (
-                    <span>
-                      {quarterComparison.curr} vs {quarterComparison.prev}
+                  </div>
+                  <div className="kpi-main">
+                    <span className="kpi-value">
+                      {compactCurrency(
+                        t.revenue === null ? null : Number(t.revenue),
+                      )}
                     </span>
-                  )}
-                </div>
-              </button>
-
-              <button
-                type="button"
-                className="kpi-card"
-                onClick={() => filterAndDrill("outcome", "closed")}
-                title="Drill down to closed outcomes"
-              >
-                <div className="kpi-top">
-                  <span>Win Rate</span>
-                  {quarterComparison?.wrDelta != null && (
-                    <span
-                      className={
-                        "delta " +
-                        (quarterComparison.wrDelta >= 0 ? "up" : "down")
-                      }
-                    >
-                      {quarterComparison.wrDelta >= 0 ? "+" : ""}
-                      {quarterComparison.wrDelta.toFixed(1)} pp
+                    <Sparkline
+                      values={monthlyCohorts
+                        .slice(0, incompleteFromIdx ?? monthlyCohorts.length)
+                        .slice(-12)
+                        .map((m) => Number(m.revenue || 0))}
+                      color="var(--positive)"
+                      label="Monthly closed won revenue sparkline"
+                    />
+                  </div>
+                  <div className="kpi-sub">
+                    <span className="tnum">
+                      {t.wins.toLocaleString()} recorded wins
                     </span>
-                  )}
-                </div>
-                <div className="kpi-main">
-                  <span className="kpi-value">
-                    {formatPct(t.wins, t.known)}
-                  </span>
-                  <Sparkline
-                    values={monthlyCohorts
-                      .filter((m) => m.known >= 5)
-                      .slice(-12)
-                      .map((m) => (100 * m.wins) / m.known)}
-                    color="var(--accent)"
-                    label="Monthly win rate trend sparkline"
-                  />
-                </div>
-                <div className="kpi-sub">
-                  <span className="tnum">
-                    {t.known.toLocaleString()} known closures{" "}
                     {quarterComparison && (
                       <span>
                         {quarterComparison.curr} vs {quarterComparison.prev}
                       </span>
                     )}
-                  </span>
-                </div>
-              </button>
+                  </div>
+                </button>
+                <Explain
+                  topic="Closed revenue"
+                  value={compactCurrency(t.revenue) + " · " + t.wins + " wins"}
+                />
+              </div>
 
-              <button
-                type="button"
-                className="kpi-card"
-                onClick={() => go("Analytics")}
-                title="Inspect sales cycle distributions in Analytics"
-              >
-                <div className="kpi-top">
-                  <span>Median Sales Cycle</span>
-                  <Clock />
-                </div>
-                <div className="kpi-main">
-                  <span className="kpi-value">
-                    {formatDays(t.median_cycle)}
-                  </span>
-                </div>
-                <div className="kpi-sub">
-                  <span className="tnum">
-                    Mean {formatDays(t.cycle, 1)} · {t.known.toLocaleString()}{" "}
-                    closures
-                  </span>
-                </div>
-              </button>
-
-              <button
-                type="button"
-                className="kpi-card"
-                onClick={() => {
-                  if (forecastData?.forecast) go("Forecast");
-                  else {
-                    edit("stalled", true);
-                    go("Opportunities");
+              <div className="explained">
+                <button
+                  type="button"
+                  className="kpi-card"
+                  onClick={() => filterAndDrill("outcome", "closed")}
+                  title="Drill down to closed outcomes"
+                >
+                  <div className="kpi-top">
+                    <span>Win Rate</span>
+                    {quarterComparison?.wrDelta != null && (
+                      <span
+                        className={
+                          "delta " +
+                          (quarterComparison.wrDelta >= 0 ? "up" : "down")
+                        }
+                      >
+                        {quarterComparison.wrDelta >= 0 ? "+" : ""}
+                        {quarterComparison.wrDelta.toFixed(1)} pp
+                      </span>
+                    )}
+                  </div>
+                  <div className="kpi-main">
+                    <span className="kpi-value">
+                      {formatPct(t.wins, t.known)}
+                    </span>
+                    <Sparkline
+                      values={monthlyCohorts
+                        .filter((m) => m.known >= 5)
+                        .slice(-12)
+                        .map((m) => (100 * m.wins) / m.known)}
+                      color="var(--accent)"
+                      label="Monthly win rate trend sparkline"
+                    />
+                  </div>
+                  <div className="kpi-sub">
+                    <span className="tnum">
+                      {t.known.toLocaleString()} known closures{" "}
+                      {quarterComparison && (
+                        <span>
+                          {quarterComparison.curr} vs {quarterComparison.prev}
+                        </span>
+                      )}
+                    </span>
+                  </div>
+                </button>
+                <Explain
+                  topic="Win rate"
+                  value={
+                    t.wins +
+                    " wins ÷ " +
+                    t.known +
+                    " closures = " +
+                    formatPct(t.wins, t.known)
                   }
-                }}
-                title={
-                  forecastData?.forecast
-                    ? "Open monthly Forecast replay"
-                    : "Inspect stalled opportunities"
-                }
-              >
-                <div className="kpi-top">
-                  <span>
-                    {forecastData?.forecast
-                      ? "Forecast Blend"
-                      : "Attention Needed"}
-                  </span>
-                  <TrendingUp />
-                </div>
-                <div className="kpi-main">
-                  <span className="kpi-value">
-                    {forecastData?.forecast
-                      ? compactCurrency(forecastData.forecast.expected)
-                      : `${t.stalled.toLocaleString()} stalled`}
-                  </span>
-                </div>
-                <div className="kpi-sub">
-                  {forecastData?.forecast ? (
-                    <span className="tnum">
-                      {forecastData.forecast.month} ·{" "}
-                      {(100 * forecastData.forecast.weight).toFixed(1)}%
-                      realization
+                />
+              </div>
+
+              <div className="explained">
+                <button
+                  type="button"
+                  className="kpi-card"
+                  onClick={() => go("Analytics")}
+                  title="Inspect sales cycle distributions in Analytics"
+                >
+                  <div className="kpi-top">
+                    <span>Median Sales Cycle</span>
+                    <Clock />
+                  </div>
+                  <div className="kpi-main">
+                    <span className="kpi-value">
+                      {formatDays(t.median_cycle)}
                     </span>
-                  ) : (
+                  </div>
+                  <div className="kpi-sub">
                     <span className="tnum">
-                      {t.missing.toLocaleString()} incomplete profiles
+                      Mean {formatDays(t.cycle, 1)} · {t.known.toLocaleString()}{" "}
+                      closures
                     </span>
-                  )}
-                </div>
-              </button>
+                  </div>
+                </button>
+                <Explain
+                  topic="Median sales cycle"
+                  value={
+                    formatDays(t.median_cycle) +
+                    " across " +
+                    t.known +
+                    " closures"
+                  }
+                />
+              </div>
+
+              <div className="explained">
+                <button
+                  type="button"
+                  className="kpi-card"
+                  onClick={() => {
+                    if (forecastData?.forecast) go("Forecast");
+                    else {
+                      edit("stalled", true);
+                      go("Opportunities");
+                    }
+                  }}
+                  title={
+                    forecastData?.forecast
+                      ? "Open monthly Forecast replay"
+                      : "Inspect stalled opportunities"
+                  }
+                >
+                  <div className="kpi-top">
+                    <span>
+                      {forecastData?.forecast
+                        ? "Forecast Blend"
+                        : "Attention Needed"}
+                    </span>
+                    <TrendingUp />
+                  </div>
+                  <div className="kpi-main">
+                    <span className="kpi-value">
+                      {forecastData?.forecast
+                        ? compactCurrency(forecastData.forecast.expected)
+                        : `${t.stalled.toLocaleString()} stalled`}
+                    </span>
+                  </div>
+                  <div className="kpi-sub">
+                    {forecastData?.forecast ? (
+                      <span className="tnum">
+                        {forecastData.forecast.month} ·{" "}
+                        {(100 * forecastData.forecast.weight).toFixed(1)}%
+                        realization
+                      </span>
+                    ) : (
+                      <span className="tnum">
+                        {t.missing.toLocaleString()} incomplete profiles
+                      </span>
+                    )}
+                  </div>
+                </button>
+                <Explain
+                  topic={
+                    forecastData?.forecast
+                      ? "Forecast blend"
+                      : "Stalled opportunity"
+                  }
+                  value={
+                    forecastData?.forecast
+                      ? compactCurrency(forecastData.forecast.expected) +
+                        " · whole generated batch"
+                      : t.stalled + " stalled"
+                  }
+                />
+              </div>
             </div>
           )}
 
           {page === "Overview" && (
             <>
+              <div className="row-inline muted scope-help">
+                Opening cohort <Explain topic="Opening cohort" /> Maturity{" "}
+                <Explain
+                  topic="Cohort maturity"
+                  value={
+                    t.known + " ÷ " + t.n + " = " + formatPct(t.known, t.n)
+                  }
+                />{" "}
+                Average deal {compactCurrency(t.average)}{" "}
+                <Explain
+                  topic="Average deal size"
+                  value={compactCurrency(t.average)}
+                />
+              </div>
               {/* Hero Visualization Row (Above the Fold!) */}
               <div className="overview-hero">
                 {revMode === "realized" && forecastData?.history?.length ? (
@@ -1442,7 +1512,19 @@ export function Business({
                         </div>
                       )}
                       <div className="row-between muted tnum">
-                        <span>Observed velocity</span>
+                        <span>
+                          Observed velocity{" "}
+                          <Explain
+                            topic="Sales velocity"
+                            value={
+                              compactCurrency(t.active) +
+                              " × " +
+                              formatPct(t.wins, t.known) +
+                              " ÷ " +
+                              formatDays(t.cycle, 1)
+                            }
+                          />
+                        </span>
                         <span>
                           {t.known && Number(t.cycle) > 0 && t.active !== null
                             ? `${compactCurrency((Number(t.active) * t.wins) / t.known / Number(t.cycle))}/day`

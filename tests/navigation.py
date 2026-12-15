@@ -19,6 +19,7 @@ with sync_playwright() as pw:
     results = {}
     start = perf_counter()
     page.goto(BASE)
+    page.get_by_text("Explore independently", exact=True).click()
     page.locator(".kpi-grid").wait_for()
     results["first_kpi_ms"] = round((perf_counter() - start) * 1000, 1)
     page.locator("canvas").first.wait_for()

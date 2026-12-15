@@ -15,6 +15,7 @@ from .metrics import Filters, measure
 
 
 class Ask(BaseModel):
+    local_only: bool = False
     question: str = Field(min_length=2, max_length=400)
     filters: Filters
     previous: str = Field("", max_length=400)
@@ -38,8 +39,8 @@ class Tool(BaseModel, extra="forbid"):
     ]
 
 
-def route(question):
-    if os.getenv("ANALYST_MODEL") and os.getenv("ANALYST_KEY"):
+def route(question, local_only=False):
+    if not local_only and os.getenv("ANALYST_MODEL") and os.getenv("ANALYST_KEY"):
         try:
             response = httpx.post(
                 os.getenv("ANALYST_URL", "https://api.openai.com/v1/chat/completions"),
@@ -354,7 +355,7 @@ def interpret(request):
     elif re.search(r"\breps?\b|representative", q):
         tool, mode = "rep", "Rules-based · verified SQL"
     else:
-        tool, mode = route(q)
+        tool, mode = route(q, request.local_only)
     return Filters.model_validate(params), tool, mode, q
 
 

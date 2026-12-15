@@ -1,0 +1,115 @@
+body:has(.help-dialog[open]) {
+  overflow: hidden;
+}
+.help-dialog {
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  max-height: calc(100dvh - 28px);
+  overscroll-behavior: contain;
+}
+.help-dialog p {
+  color: var(--muted);
+  margin: 12px 0;
+  font-size: 14px;
+}
+.help-dialog button,
+.help-dialog summary {
+  min-height: 40px;
+}
+.help-dialog summary {
+  padding: 10px 0;
+  cursor: pointer;
+  border-bottom: 1px solid var(--line);
+  font-weight: 550;
+}
+.help-dialog input[aria-label="Search glossary"] {
+  width: 100%;
+  margin-top: 15px;
+}
+.help-brand {
+  display: flex;
+  gap: 9px;
+  align-items: center;
+  font-weight: 700;
+  letter-spacing: 0.09em;
+  color: var(--accent-ink);
+  font-size: 11px;
+}
+.welcome h2 {
+  font-size: clamp(21px, 4vw, 27px);
+  letter-spacing: -0.035em;
+  margin: 16px 0 4px;
+}
+.term-value,
+.help-dialog p.term-value {
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+  padding: 10px 12px;
+  border-radius: 10px;
+  font-weight: 560;
+  font-variant-numeric: tabular-nums;
+}
+.help-choices {
+  display: grid;
+  gap: 8px;
+  margin-top: 18px;
+}
+.help-choices button {
+  height: auto;
+  min-height: 44px;
+  white-space: normal;
+  justify-content: flex-start;
+  text-align: left;
+}
+.help-choices button.ghost {
+  justify-content: center;
+}
+.help-choices button :nth-child(2) {
+  margin-left: auto;
+}
+.info-trigger {
+  display: inline-flex;
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  min-width: 28px;
+  min-height: 28px;
+  padding: 4px;
+  color: var(--accent-ink);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .welcome[open] {
+    animation: welcome-in 0.2s ease-out;
+  }
+  @keyframes welcome-in {
+    from {
+      opacity: 0;
+      transform: translateY(6px);
+    }
+  }
+}
+.explained {
+  position: relative;
+  min-width: 0;
+}
+.explained .kpi-card {
+  height: 100%;
+  width: 100%;
+}
+.explained .kpi-top {
+  padding-right: 21px;
+  flex-wrap: wrap;
+}
+.explained .kpi-top > svg {
+  display: none;
+}
+.explained > .info-trigger {
+  position: absolute;
+  top: 9px;
+  right: 5px;
+}
+.scope-help {
+  gap: 4px;
+  font-size: 13px;
+  flex-wrap: wrap;
+}

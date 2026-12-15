@@ -34,7 +34,7 @@ def review(page, width):
     expect(page.locator(".event-card")).to_have_count(2)
     expect(page.locator("main")).to_contain_text("Proposal")
     expect(page.locator("main")).to_contain_text("Unavailable (Open)")
-    text = page.locator("main").inner_text().lower()
+    text = page.locator("body").inner_text().lower()
     assert all(
         s not in text for s in ("lost", "e04", "e03", "won", "renewed", "payment terms")
     )
@@ -151,6 +151,7 @@ def races(page):
     hold("D101/timeline")
     page.get_by_text("19 Jan · 09:00").click()
     ready()
+    expect(page.locator(".event-card")).to_have_count(0)
     page.get_by_label("Cutoff UTC").fill("2026-01-10T00:00:00")
     page.get_by_text("Rewind", exact=True).click()
     expect(page.locator(".event-card")).to_have_count(2)
