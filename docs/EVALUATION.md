@@ -1,6 +1,25 @@
-# Offline evaluation
+# Model training and evaluation
 
-The Selected row follows validation log loss. India includes sigmoid calibration. Salvirt combines out-of-fold predictions from three runs. Interpret these separately. See [methods](ENGINEERING.md) for exclusions, uncertainty and feature definitions.
+The Selected row follows validation log loss. India includes sigmoid calibration. Salvirt combines out-of-fold predictions from three runs. Interpret these separately. See [eligibility and feature definitions](ENGINEERING.md#evaluation-contract) for exclusions, uncertainty and feature definitions.
+
+```mermaid
+flowchart LR
+  A[Generated events] --> B[Open at day 14]
+  B --> C[Temporal partitions]
+  C --> D[Fit encoder on training data]
+  D --> E[Compare four classifiers]
+  E --> F[Validate and calibrate]
+  F --> G[Evaluate known 2026 outcomes]
+  F --> H[Checksummed local model]
+  H --> I[Eligible replay and contributions]
+```
+
+The fitted model applies sigmoid calibration to the logistic score. The Brier score measures the mean squared probability error.
+
+```math
+z=\beta_0+\beta^\top x,\qquad p=\frac{1}{1+\exp(-(az+b))},\qquad
+\mathrm{Brier}=\frac{1}{n}\sum_{i=1}^{n}(p_i-y_i)^2
+```
 
 ## India · 987d82aa69b0
 
@@ -93,3 +112,21 @@ Artifact SHA-256 `7035a164c33854c707173a7494fccb43dac677551e2a65d339ea0c32dd0bae
 |Product L|3|0.0520|
 |Product N|24|0.0835|
 |Product P|3|0.0372|
+
+## Exploratory horizon comparison
+
+The [saved experiment](release/horizons.json) contains ROC-AUC, average precision, PR area, precision, recall, F1, balanced accuracy, calibration bins and error, Brier, log loss, confusion matrices, validation thresholds, bootstrap intervals and industry Brier scores.
+
+Each horizon starts at the recorded opening. Both event clocks must pass by that horizon. A visible closure removes eligibility. Development labels require a subsequent close recorded by the end of the snapshot year. This also excludes later-entered outcomes that actually happened by the snapshot. That last rule is for scoring only. Never use it to filter an online queue. A snapshot can move into a different year as the horizon increases, so the samples differ. The target is eventual win among deals with known outcomes in the evaluation population.
+
+|Day|Visible closures excluded|Additional late closures excluded|Unresolved by year end|Train / tune / assess|Original LR AUC|Extended LR AUC (95% interval)|Balanced LR|Boost|
+|---:|---:|---:|---:|---|---:|---|---:|---:|
+|7|0|0|1,703|1,948 / 1,938 / 1,948|.580|.576 (.549–.601)|.576|.575|
+|14|3|0|1,569|1,947 / 1,978 / 1,995|.595|.586 (.560–.612)|.586|.585|
+|30|146|29|1,231|1,895 / 2,029 / 2,044|.614|.613 (.587–.639)|.613|.611|
+
+2023 training, 2024 candidate calibration and balanced-accuracy threshold selection, 2025 exploratory assessment. The study excluded 2026 from SQL. The 2025 observations had previously informed the incumbent. They are development evidence only. All prior AUCs were .500. Main classification metrics use 0.5. The adjusted balanced accuracy uses the 2024 threshold. Each interval resamples 2025 predictions 200 times and excludes retraining uncertainty.
+
+Extension features include contact density at a fixed horizon, coarse gaps, recency, half-window momentum, current stage and elapsed stage weeks, distinct activity descriptions, revision and late-entry counts, rep identity and missingness. Unknown categories have an explicit level. A missing gap uses a sentinel. One-hot encoding is fitted on training only. Directional customer response times cannot be reconstructed from undirected activity. Repeated-account conversion is unsupported. Rep identity is not historical conversion. Cohort-relative amounts, stage-duration normalization and timed rep priors remain untested. These need a sufficiently supported past-only risk set. The generator uses an unobserved fit and an independent Gaussian shock of scale 1.8 at close. A higher-capacity learner cannot observe this draw. Day-30 extended log loss improved .669 to .664, with overlapping ranking intervals. No additional boosting dependency or classifier promotion was justified.
+
+The retained India logistic model (987d82aa69b0) has AUC .591 (.566–.616), F1 .332, balanced accuracy .544 and ECE .016. Calibration does not confer strong discrimination. Maven selected a prior with .500 AUC. Salvirt's .795 AUC and .745 balanced accuracy use repeated grouped validation with no independent temporal holdout. Neither benchmark supplies dated activity suitable for replay.

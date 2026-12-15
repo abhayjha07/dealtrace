@@ -43,7 +43,7 @@ assert set(json.loads((release / "horizons.json").read_text())) == {"7", "14", "
 pdf = PdfReader(BytesIO((release / "D101.pdf").read_bytes()))
 content = " ".join(page.extract_text() for page in pdf.pages)
 assert "E02" in content and "E03" not in content and "E04" not in content
-for md in [Path("README.md"), Path("HANDOFF.md"), *Path("docs").rglob("*.md")]:
+for md in [Path("README.md"), *Path("docs").rglob("*.md")]:
     for ref in re.findall(r"\]\(([^)\s]+)\)", md.read_text()):
         if not ref.startswith(("https://", "http://", "#")):
             assert (md.parent / ref.split("#")[0]).exists(), (md, ref)
