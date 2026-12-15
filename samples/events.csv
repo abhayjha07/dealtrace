@@ -1,0 +1,10 @@
+id,opportunity_id,occurred_at,recorded_at,kind,detail,name,amount_inr,stage,is_demo
+E01,D101,2026-01-03T09:00:00Z,2026-01-03T09:05:00Z,activity,Discovery call for fleet software,Demo Lotus Logistics,1200000,Discovery,true
+E02,D101,2026-01-08T10:00:00Z,2026-01-08T10:05:00Z,stage,Proposal sent to procurement,,,Proposal,true
+E03,D101,2026-01-09T11:00:00Z,2026-01-14T08:00:00Z,activity,Buyer asked for revised payment terms,,,,true
+E04,D101,2026-01-18T12:00:00Z,2026-01-19T09:00:00Z,lost,Buyer renewed with incumbent,,,Closed lost,true
+E05,D102,2026-01-04T09:00:00Z,2026-01-04T09:00:00Z,activity,Fleet software quote shared,Demo Birch Freight,1150000,Proposal,true
+E06,D102,2026-01-20T08:00:00Z,2026-01-20T08:00:00Z,won,Signed annual contract,,,Closed won,true
+E07,D103,2026-01-06T09:00:00Z,2026-01-06T09:05:00Z,activity,Fleet software proposal under review,Demo Fern Transit,1250000,Proposal,true
+E08,D104,2026-01-07T09:00:00Z,2026-01-07T09:00:00Z,activity,Fleet software quote shared,Demo Pine Cargo,1190000,Proposal,true
+E09,D104,2026-01-21T09:00:00Z,2026-01-21T09:00:00Z,lost,Budget deferred,,,Closed lost,true

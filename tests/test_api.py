@@ -1,0 +1,147 @@
+from pathlib import Path
+from uuid import uuid4
+
+import pytest
+import sqlalchemy as sa
+from fastapi.testclient import TestClient
+
+from app import main
+from app.db import batches, deals, events, metadata
+
+OP = Path("samples/opportunities.csv").read_bytes()
+EV = Path("samples/events.csv").read_bytes()
+
+
+@pytest.fixture
+def client(monkeypatch):
+    schema = "test_" + uuid4().hex
+    with main.engine.begin() as conn:
+        conn.execute(sa.schema.CreateSchema(schema))
+    test_engine = sa.create_engine(
+        main.engine.url, connect_args={"options": f"-csearch_path={schema}"}
+    )
+    original = main.engine
+    monkeypatch.setattr(main, "engine", test_engine)
+    try:
+        metadata.create_all(test_engine)
+        with TestClient(main.app) as api:
+            yield api
+    finally:
+        test_engine.dispose()
+        with original.begin() as conn:
+            conn.execute(sa.schema.DropSchema(schema, cascade=True))
+
+
+def upload(client, op=OP, ev=EV):
+    files = {"opportunities": ("opportunities.csv", op)}
+    if ev is not None:
+        files["events"] = ("events.csv", ev)
+    return client.post("/import", files=files)
+
+
+def counts():
+    with main.engine.connect() as conn:
+        return [
+            conn.scalar(sa.select(sa.func.count()).select_from(t))
+            for t in (batches, deals, events)
+        ]
+
+
+def rewind(client, instant):
+    response = client.get("/opportunities/D101/timeline", params={"as_of": instant})
+    assert response.status_code == 200, response.text
+    return response.json()
+
+
+def test_import_search_retry(client):
+    assert client.get("/health").status_code == 200
+    result = upload(client).json()
+    assert result["is_demo"] and not result["duplicate"]
+    assert upload(client).json() == dict(result, duplicate=True)
+    assert counts() == [1, 4, 9]
+    page = client.get("/opportunities?q=demo&page=2&size=1").json()
+    assert page["total"] == 4 and page["items"][0]["id"] == "D102"
+    assert upload(client, OP.replace(b"Lotus", b"Orchid")).status_code == 422
+    assert counts() == [1, 4, 9]
+
+
+@pytest.mark.parametrize(
+    "op,ev,file,row",
+    [
+        (OP.replace(b"Demo Lotus Logistics", b""), EV, "opportunities", 2),
+        (OP.replace(b"1150000", b"-5"), EV, "opportunities", 3),
+        (OP.replace(b"D103", b"D102"), EV, "opportunities", 4),
+        (OP, EV.replace(b"E09", b"E08"), "events", 10),
+        (OP, EV.replace(b"E09,D104", b"E09,X"), "events", 10),
+        (OP, EV.replace(b"09:05:00Z", b"09:05:00"), "events", 2),
+        (OP, EV.replace(b"1200000", b"1.234"), "events", 2),
+        (OP, EV.replace(b"2026-01-14", b"2026-01-02"), "events", 4),
+    ],
+)
+def test_invalid_atomic(client, op, ev, file, row):
+    response = upload(client, op, ev)
+    assert response.status_code == 422
+    detail = response.json()["detail"]
+    assert (detail["file"], detail["row"]) == (file + ".csv", row)
+    assert counts() == [0, 0, 0]
+
+
+def test_no_history(client):
+    assert upload(client, ev=None).status_code == 200
+    view = rewind(client, "2026-02-01T00:00:00Z")
+    assert not view["events"] and not view["supporting_event_ids"]
+    assert len(view["unavailable"]) == 4 and all(
+        v is None for v in view["state"].values()
+    )
+
+
+def test_cutoffs_and_late_recording(client):
+    assert upload(client).status_code == 200
+    assert not rewind(client, "2026-01-03T09:04:59Z")["events"]
+    view = rewind(client, "2026-01-10T00:00:00Z")
+    assert [e["id"] for e in view["events"]] == ["E01", "E02"]
+    assert view["state"] == {
+        "name": "Demo Lotus Logistics",
+        "amount_inr": "1200000.00",
+        "stage": "Proposal",
+        "outcome": None,
+    }
+    assert view["supporting_event_ids"] == {
+        "name": "E01",
+        "amount_inr": "E01",
+        "stage": "E02",
+    }
+    assert "lost" not in str(view)
+    later = rewind(client, "2026-01-19T08:59:59Z")
+    assert later["events"][-1]["id"] == "E03" and later["state"]["outcome"] is None
+    closed = rewind(client, "2026-01-19T09:00:00Z")
+    assert (
+        closed["state"]["outcome"] == "lost"
+        and closed["supporting_event_ids"]["outcome"] == "E04"
+    )
+    assert (
+        client.get("/opportunities/D101/timeline?as_of=2026-01-10T00:00:00").status_code
+        == 422
+    )
+
+
+def test_sparse_history(client):
+    sparse = EV.replace(b"Demo Lotus Logistics,1200000,Discovery", b",,Discovery")
+    assert upload(client, ev=sparse).status_code == 200
+    view = rewind(client, "2026-01-10T00:00:00Z")
+    assert view["state"] == {
+        "name": None,
+        "amount_inr": None,
+        "stage": "Proposal",
+        "outcome": None,
+    }
+    assert view["supporting_event_ids"] == {"stage": "E02"}
+
+
+def test_terminal_stage_requires_close(client):
+    response = upload(
+        client, ev=EV.replace(b",,,Proposal,true", b",,,Closed lost,true")
+    )
+    assert response.status_code == 422
+    assert response.json()["detail"]["row"] == 3
+    assert counts() == [0, 0, 0]

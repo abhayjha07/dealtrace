@@ -1,0 +1,5 @@
+id,name,amount_inr,stage,outcome,is_demo
+D101,Demo Lotus Logistics,1200000,Closed lost,lost,true
+D102,Demo Birch Freight,1150000,Closed won,won,true
+D103,Demo Fern Transit,1250000,Proposal,open,true
+D104,Demo Pine Cargo,1190000,Closed lost,lost,true
