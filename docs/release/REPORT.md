@@ -71,15 +71,21 @@ The new peer page was 4,757 bytes, down 96%. Aggregation still dominates latency
 
 Chromium with Vite, fresh 1440 × 970 page, first visible KPIs 477.5 ms before and 372.3 ms after, first canvas 651.3 ms after. Single observations include startup and exclude final paint. Across 35 D101 / generated Overview round trips, discard five warmups. Investigation to visible comparison took 59.6 / 63.1 ms and return including dataset selection to KPIs and canvas took 207.0 / 220.1 ms. Forced-GC JS heap after cycles 5, 15, 25 and 35 was 13.85, 14.76, 14.93 and 15.00 MB. This is a short retention check. It cannot establish absence of leaks or predict RSS.
 
-## Second-generation redesign (v2)
+## V2 independent release review
 
-The v2 interface overhaul redesigned navigation (`Workspace / Intelligence / Research`), consolidated the Overview filter bar above-fold at 1440 × 900 and 1280 × 800, replaced `Stage Mix` and distorted Model Lab calibration/confusion charts with selectable open/all/closed stage bars, linear-scale calibration curves, and a 2×2 confusion grid, rebuilt Deal Autopsy around a dual-clock zoomable timeline and slide-over drawers, and added Indian currency sign handling, sticky/resizable data grids, and isolated ECharts key reconciliation so chart-to-table toggles never raise React `removeChild` errors.
+The preceding benchmarks and gallery describe earlier checkpoints. [Current walkthroughs](../TOUR.md) show the release interface.
 
-| Metric | Baseline (`c3145d9`) | Redesign (v2) |
-| --- | --- | --- |
-| Initial JS entry (`dist`) | 279.40 kB (88.78 kB gzip) | 103.06 kB (27.17 kB gzip) |
-| Static demo entry (`dist-demo`) | 279.57 kB | 100.98 kB (26.51 kB gzip) |
-| Backend / Frontend unit suites | 42 / 16 passing | 43 / 19 passing |
-| `historical` API median / p95 (`load_check.py`) | 68.41 / 70.22 ms | 49.87 / 51.12 ms |
-| `search` API median / p95 (`load_check.py`) | 5.35 / 6.52 ms | 4.32 / 4.82 ms |
-| Cross-browser desktop & 10-width (`320–1920px`) | Chromium focus | Chromium, Firefox & WebKit passing |
+| Check | Earlier observation | V2 review |
+| --- | ---: | ---: |
+| Search median | 5.35 ms | 4.71 ms |
+| Historical list median | 68.41 ms | 53.63 ms |
+| Timeline median | 0.84 ms | 0.93 ms |
+| Analytics median | 133.62 ms | 152.55 ms |
+| Full peer response | 118,793 bytes | 118,793 bytes |
+| Browser peer page | Full response | 4,757 bytes |
+
+[Baseline](baseline.json) and [current readings](v2-load.json) are local observations under different loads. The API check makes 30 warm requests per route. The larger metrics response includes separate open and closed stage totals. The [navigation run](navigation.json) observed 497 ms to first KPIs including dismissal, 786 ms to first canvas and 17.5 to 18.6 MB of forced-GC heap over cycles 5–35. These figures are descriptive.
+
+The review removed a stale snapshot fallback during rewind. A held response now leaves the evidence area empty and the UTC control usable. Tests check visible records, keyboard focus on E02, historical exports, asynchronous races, failed imports and the recording boundary. The browser checks also read rendered canvas labels and test the accessible table.
+
+Local verification covered 46 Python tests, 20 frontend tests, PostgreSQL migrations, production and static builds, and both tours across nine widths in three browser engines. The regular workspace sweeps include an additional 1366px check. The release retains the existing classifier and forecast ledger. No new holdout or causal estimate was produced.

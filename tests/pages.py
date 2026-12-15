@@ -1,5 +1,6 @@
 """Exercise the actual Pages build without using any API credentials."""
 
+import os
 import sys
 import time
 
@@ -50,7 +51,7 @@ with sync_playwright() as pw:
             )
             p.locator("canvas").first.wait_for()
             p.wait_for_timeout(500)
-            if url.startswith("https:"):
+            if os.getenv("CAPTURE_DEMOS") == "yes":
                 p.screenshot(path=f"docs/media/public-{width}.png")
             assert p.evaluate("document.documentElement.scrollWidth<=innerWidth+1")
             assert "Import CSV" not in p.locator("body").inner_text()

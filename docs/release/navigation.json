@@ -1,16 +1,16 @@
 {
-  "first_kpi_ms": 393.1,
-  "first_canvas_ms": 679.6,
-  "heap_after_5": 17198172,
-  "heap_after_15": 17898496,
-  "heap_after_25": 18064900,
-  "heap_after_35": 18285144,
+  "first_kpi_ms": 497.0,
+  "first_canvas_ms": 786.3,
+  "heap_after_5": 17483048,
+  "heap_after_15": 18152284,
+  "heap_after_25": 18395268,
+  "heap_after_35": 18606432,
   "overview_ms": {
-    "median": 230.3,
-    "p95": 241.5
+    "median": 233.6,
+    "p95": 328.3
   },
   "investigation_ms": {
-    "median": 107.9,
-    "p95": 129.3
+    "median": 333.9,
+    "p95": 355.9
   }
 }

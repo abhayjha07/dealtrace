@@ -22,7 +22,15 @@ Use `cd web && npm ci && npm run dev` in a second terminal. Open http://localhos
 - Fictional India uses random seed 1742, four field teams, twelve sellers, six industries and unique accounts. The generation period starts January 2023 and stops before December 2026. Latent fit, independent noise, contract scale and variable activity timing create uncertainty. The seasonality and behavioral rules are invented. Every generated opportunity, batch and event is marked demo. The observation window is truncated. A December 15 view flags all 639 unresolved deals because the last activity is November 30. Use an earlier UTC cutoff for a less stale population.
 - The independent original four-deal fixture and D101 events are unchanged. CSV imports get their own byte fingerprint and transaction. Earlier data never gets updated by a new batch. Use unique IDs across batches. The unscoped legacy list can browse non-generated records. Analytical populations and peer comparisons require one batch. Imported CSVs do not have the synthetic profile columns. Unsupported dimensions are unknown. Current-only uploads are browsable in Deal Autopsy but excluded from historical metrics.
 
+## First visit and replay
+
+The Help Center offers two guided paths on installations with both original and generated batches. The original cases alone support the D101 investigation. A versioned local preference remembers the welcome screen. Blocking storage leaves the current session usable. Workspace filters are keyed by dataset and destination. The tour mounts temporary views inside a modal and keeps the original view mounted for cancellation. The guided Analyst request explicitly uses local rules.
+
+Run `python tests/guides.py` against the static server below or pass the populated app URL. The default matrix covers Chromium, Firefox and WebKit with nine widths. Use `BROWSERS=chromium WIDTHS="320 1440"` for a shorter run. The navigation benchmark includes the first welcome dismissal.
+
 ## Metric contract
+
+Quarterly badges compare the latest eligible opening quarters only if consecutive. Both must be complete UTC calendar periods within the date filter with at least 80% resolved. Revenue changes divide by previous won revenue and omit unavailable or zero baselines. Win-rate changes use percentage points. Quarterly forecast bars require three actuals and three estimates. The forecast uses the entire generated source. The overview hides that estimate under population filters.
 
 All historical paths require both occurrence and recording at or before the cutoff. The last nonblank observation per field wins in occurrence, recording, ID order. Only a visible won or lost event resolves a deal. The server never imputes a current snapshot into a historical population. Retrospective mode means all evidence available by the displayed current time. Historical mode restricts the screen and exported JSON to the visible evidence. Earlier requests are aborted or discarded when the scope changes.
 
