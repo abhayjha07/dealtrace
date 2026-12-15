@@ -53,6 +53,8 @@ def review(page, width):
     page.get_by_label("Analyst question").select_option("changes")
     click("Ask analyst")
     page.locator("dialog[open] .chip-btn").last.click()
+    expect(page.locator("#source-E02")).to_be_focused()
+    expect(page.locator("main")).to_contain_text("2026-01-10")
     expect(page.locator("#source-E02")).to_have_class(re.compile(r"\bactive\b"))
 
     # Jan 19 08:59:59 UTC -> E01..E03 visible, outcome still unavailable
@@ -158,6 +160,7 @@ def races(page):
     release()
     expect(page.locator(".event-card")).to_have_count(2)
     expect(page.locator("main")).to_contain_text("Unavailable (Open)")
+    expect(page.get_by_text("Rules-based summary")).to_have_count(0)
     print("delayed deal, analyst and cutoff responses passed")
 
 

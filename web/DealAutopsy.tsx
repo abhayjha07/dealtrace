@@ -265,7 +265,7 @@ export default function DealAutopsy({
     el?.scrollIntoView({ behavior: "smooth", block: "center" });
   }
 
-  const pdfHref = id ? dossierPdfUrl(id, at) : null;
+  const pdfHref = id && data?.events.length ? dossierPdfUrl(id, at) : null;
   const state = data?.state;
   const profile = data?.profile;
 
@@ -517,7 +517,9 @@ export default function DealAutopsy({
                 />
 
                 {/* Flexible Comparison & Analyst Strip + Drawers */}
-                <Analysis own={data} id={id} at={at} jump={jumpToSource} />
+                {!!data.events.length && (
+                  <Analysis own={data} id={id} at={at} jump={jumpToSource} />
+                )}
 
                 {/* Chronological Evidence Feed + Evidence Inspector */}
                 <EvidenceWorkspace

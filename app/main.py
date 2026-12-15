@@ -171,7 +171,19 @@ def timeline(deal_id: str, as_of: AwareDatetime, batch: str = ""):
         query = query.where(e.batch_id == batch)
     with engine.connect() as conn:
         rows = [dict(row) for row in conn.execute(query).mappings()]
-        if batch and not rows:
+        if (
+            batch
+            and not rows
+            and conn.scalar(
+                sa.select(e.id)
+                .where(
+                    e.opportunity_id == deal_id,
+                    e.occurred_at <= as_of,
+                    e.recorded_at <= as_of,
+                )
+                .limit(1)
+            )
+        ):
             raise HTTPException(404, "No visible evidence in this dataset.")
         profile_row = (
             conn.execute(sa.select(profiles).where(profiles.c.id == deal_id))

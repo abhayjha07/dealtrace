@@ -379,6 +379,7 @@ export function SlideDrawer({
   return (
     <dialog
       ref={ref}
+      aria-label={title}
       className={"slide-drawer " + (wide ? "wide-drawer" : "")}
       onCancel={(e) => {
         e.preventDefault();
@@ -473,7 +474,7 @@ export default function Analysis({
           at={at}
           jump={(evId) => {
             setDrawer(null);
-            jump(evId);
+            requestAnimationFrame(() => jump(evId));
           }}
           onShowPeers={() => setDrawer("peers")}
         />

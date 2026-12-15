@@ -443,9 +443,16 @@ function Shell({ initial }: { initial: Sources }) {
     return () => window.removeEventListener("keydown", listener);
   });
 
+  // A drill changes the destination filter without rewriting the source workspace.
+  const pendingScope = useRef<Scope | undefined>(undefined);
   function update(v: Scope) {
     setScope(v);
-    if (!cut) remember("filters-v2-" + batch + ":" + page, JSON.stringify(v));
+    pendingScope.current = v;
+    queueMicrotask(() => {
+      if (pendingScope.current !== v) return;
+      if (!cut) remember("filters-v2-" + batch + ":" + page, JSON.stringify(v));
+      pendingScope.current = undefined;
+    });
   }
 
   function change(v: string) {
@@ -474,6 +481,14 @@ function Shell({ initial }: { initial: Sources }) {
     go(p);
   }
   function go(p: string) {
+    if (pendingScope.current && p !== page) {
+      if (!cut)
+        remember(
+          "filters-v2-" + batch + ":" + p,
+          JSON.stringify(pendingScope.current),
+        );
+      pendingScope.current = undefined;
+    }
     setPage(p);
     tell("");
     setMobileNavOpen(false);
