@@ -495,7 +495,9 @@ function Shell({ initial }: { initial: Sources }) {
     [batch, setBatch] = useState(generated ? INDIA : ""),
     [id, choose] = useState(""),
     [cut, setCut] = useState(""),
-    [now, refresh] = useState(new Date().toISOString()),
+    [now, refresh] = useState(
+      __DEMO__ ? "2026-12-15T00:00:00Z" : new Date().toISOString(),
+    ),
     [modal, open] = useState(false),
     [notice, tell] = useState(""),
     [busy, set] = useState(false);
@@ -536,7 +538,7 @@ function Shell({ initial }: { initial: Sources }) {
     setCut(v);
     setScope({});
     search("");
-    refresh(new Date().toISOString());
+    refresh(__DEMO__ ? "2026-12-15T00:00:00Z" : new Date().toISOString());
     tell("");
     open(false);
   }
@@ -588,13 +590,17 @@ function Shell({ initial }: { initial: Sources }) {
   const scopePage = !["Data Sources", "Model Lab", "AI Provider"].includes(
     page,
   );
-  const allowed = nav.filter(
-    ([v]) =>
-      !cut ||
-      (page === "Deal Autopsy"
-        ? v === "Deal Autopsy"
-        : !["Model Lab", "Data Sources", "AI Provider"].includes(v)),
-  );
+  const allowed = nav
+    .filter(
+      ([name]) => !__DEMO__ || !["AI Provider", "Data Sources"].includes(name),
+    )
+    .filter(
+      ([v]) =>
+        !cut ||
+        (page === "Deal Autopsy"
+          ? v === "Deal Autopsy"
+          : !["Model Lab", "Data Sources", "AI Provider"].includes(v)),
+    );
   return (
     <div className={"shell " + (mini ? "mini" : "")}>
       <nav>
@@ -622,7 +628,9 @@ function Shell({ initial }: { initial: Sources }) {
         ))}
         <div className="navfoot">
           <div className="navlabel">Environment</div>
-          <span className="local">●　Local workspace</span>
+          <span className="local">
+            {__DEMO__ ? "Fictional · Read only" : "●　Local workspace"}
+          </span>
         </div>
       </nav>
       <div className="surface">
@@ -656,7 +664,11 @@ function Shell({ initial }: { initial: Sources }) {
           <button title="Toggle theme" onClick={() => theme(!dark)}>
             {dark ? <Sun /> : <Moon />}
           </button>
-          {!cut ? (
+          {__DEMO__ && !cut ? (
+            <a className="pdf" href="https://github.com/abhayjha07/dealtrace">
+              Source
+            </a>
+          ) : !cut ? (
             <button className="primary" onClick={() => open(true)}>
               <Upload /> Import CSV
             </button>
@@ -668,6 +680,12 @@ function Shell({ initial }: { initial: Sources }) {
           <div role="status">{busy ? "Loading demo…" : notice}</div>
         )}
         <div className="content" inert={busy}>
+          {__DEMO__ && (
+            <div className="publicNotice">
+              Interactive demo · Fictional data · Read only{" "}
+              <span>Browser calculations · No uploads or shared notes</span>
+            </div>
+          )}
           <div className="row wrap heading">
             <div>
               <div className="kicker">
@@ -817,6 +835,8 @@ function Shell({ initial }: { initial: Sources }) {
                     at={cut || now}
                     change={change}
                   />
+                ) : __DEMO__ ? (
+                  <p>Select a visible deal from this dataset.</p>
                 ) : (
                   <main>
                     <h2>Review a deal</h2>

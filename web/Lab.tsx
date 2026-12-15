@@ -63,7 +63,11 @@ export function Lab() {
         >
           Download evaluation
         </button>
-        <a className="pdf" href="/api/models.pdf" download>
+        <a
+          className="pdf"
+          href={__DEMO__ ? "./models.pdf" : "/api/models.pdf"}
+          download
+        >
           All evaluations · PDF
         </a>
       </div>
@@ -185,7 +189,7 @@ export function Lab() {
           is floor(log₂ INR), contacts count visible records and recency counts
           four-day intervals since the last observed interaction.
         </p>
-        <h2>High-error examples</h2>
+        {d.errors.length > 0 && <h2>High-error examples</h2>}
         {d.errors.map((e) => (
           <p key={e.row}>
             Row {e.row} · score {e.score.toFixed(3)} · observed {e.observed}

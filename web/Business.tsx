@@ -336,31 +336,33 @@ export function Business({
       </div>
       {page === "Opportunities" && (
         <div className="tools">
-          <button
-            disabled={exporting || !t?.n}
-            onClick={async () => {
-              busy(true);
-              setExportError("");
-              try {
-                const res = await fetch("/api/opportunities/export.csv", {
-                  method: "POST",
-                  body,
-                  headers: { "Content-Type": "application/json" },
-                });
-                if (!res.ok) throw Error();
-                download(
-                  "records-" + at.slice(0, 10) + ".csv",
-                  await res.text(),
-                );
-              } catch {
-                setExportError("CSV unavailable. Try again.");
-              } finally {
-                busy(false);
-              }
-            }}
-          >
-            {exporting ? "Exporting…" : "Export filtered CSV"}
-          </button>
+          {!__DEMO__ && (
+            <button
+              disabled={exporting || !t?.n}
+              onClick={async () => {
+                busy(true);
+                setExportError("");
+                try {
+                  const res = await fetch("/api/opportunities/export.csv", {
+                    method: "POST",
+                    body,
+                    headers: { "Content-Type": "application/json" },
+                  });
+                  if (!res.ok) throw Error();
+                  download(
+                    "records-" + at.slice(0, 10) + ".csv",
+                    await res.text(),
+                  );
+                } catch {
+                  setExportError("CSV unavailable. Try again.");
+                } finally {
+                  busy(false);
+                }
+              }}
+            >
+              {exporting ? "Exporting…" : "Export filtered CSV"}
+            </button>
+          )}
           {exportError && <span role="alert">{exportError}</span>}
           <input
             placeholder="Search opportunity or ID"

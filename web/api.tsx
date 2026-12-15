@@ -36,6 +36,8 @@ export const day = (iso: string) =>
     timeZone: "UTC",
   });
 export async function api(path: string, options?: RequestInit) {
+  if (__DEMO__)
+    return (await import("./demo.js")).query(path, options) as Promise<any>;
   const res = await fetch("/api" + path, { cache: "no-store", ...options });
   if (!res.ok) {
     const d = (await res.json().catch(() => null))?.detail;

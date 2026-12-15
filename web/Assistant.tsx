@@ -119,9 +119,10 @@ export function Assistant({
         </div>
       </div>
       <p>
-        Selected dataset · {stamp(JSON.parse(body).as_of)}. Ask a follow-up with
-        “What about…” or specify dates as YYYY-MM-DD. Use Deal Autopsy for
-        comparisons and individual predictions.
+        {__DEMO__ ? "Local rules · " : ""}Selected dataset ·{" "}
+        {stamp(JSON.parse(body).as_of)}. Ask a follow-up with “What about…” or
+        specify dates as YYYY-MM-DD. Use Deal Autopsy for comparisons and
+        individual predictions.
       </p>
       <form
         className="tools"
@@ -150,9 +151,11 @@ export function Assistant({
           ? [
               "Which records support this conclusion?",
               "What about the South region?",
-              ...questions.slice(0, 3),
+              ...questions.slice(0, __DEMO__ ? 2 : 3),
             ]
-          : questions
+          : __DEMO__
+            ? questions.filter((_, i) => ![2, 4].includes(i))
+            : questions
         ).map((s) => (
           <button key={s} onClick={() => ask(s)}>
             {s}

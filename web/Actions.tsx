@@ -108,18 +108,34 @@ export default function Actions({
             "Snoozed",
             "Complete",
             "All",
-          ].map((k) => (
-            <option key={k}>{k}</option>
-          ))}
+          ]
+            .filter(
+              (k) =>
+                !__DEMO__ ||
+                !["Upcoming", "Overdue", "Snoozed", "Complete", "Due"].includes(
+                  k,
+                ),
+            )
+            .map((k) => (
+              <option key={k}>{k}</option>
+            ))}
         </select>
         <select
           aria-label="Queue order"
           value={filter.order}
           onChange={(e) => apply({ ...filter, order: e.target.value })}
         >
-          {["Priority", "Value", "Inactivity", "Due"].map((k) => (
-            <option key={k}>{k}</option>
-          ))}
+          {["Priority", "Value", "Inactivity", "Due"]
+            .filter(
+              (k) =>
+                !__DEMO__ ||
+                !["Upcoming", "Overdue", "Snoozed", "Complete", "Due"].includes(
+                  k,
+                ),
+            )
+            .map((k) => (
+              <option key={k}>{k}</option>
+            ))}
         </select>
         {!historical && (
           <Saved storage={"review-" + batch} value={filter} apply={apply} />
@@ -132,8 +148,10 @@ export default function Actions({
             {filter.view} · {total} unresolved deals
           </h2>
           <small>
-            {historical ? "Read-only history" : "Personal workspace"} ·{" "}
-            {stamp(version)}
+            {historical || __DEMO__
+              ? "Read-only history"
+              : "Personal workspace"}{" "}
+            · {stamp(version)}
           </small>
         </div>
         <p>
@@ -197,7 +215,7 @@ export default function Actions({
           item={selected}
           at={version}
           batch={batch}
-          historical={historical}
+          historical={historical || __DEMO__}
           inspect={inspect}
           close={() => select(undefined)}
           done={() => {

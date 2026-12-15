@@ -209,18 +209,31 @@ export function Inspector({
             >
               Apply playhead
             </button>
-            <a
-              className="pdf"
-              href={
-                "/api/opportunities/" +
-                id +
-                "/dossier.pdf?as_of=" +
-                encodeURIComponent(at)
-              }
-              download
-            >
-              PDF dossier
-            </a>
+            {__DEMO__ ? (
+              id === "D101" && Date.parse(at) >= Date.parse("2026-01-10") ? (
+                <a className="pdf" href="./D101.pdf" download>
+                  10 Jan 2026 PDF
+                </a>
+              ) : id === "IN00003" &&
+                Date.parse(at) >= Date.parse("2026-12-01") ? (
+                <a className="pdf" href="./IN00003.pdf" download>
+                  1 Dec 2026 PDF
+                </a>
+              ) : null
+            ) : (
+              <a
+                className="pdf"
+                href={
+                  "/api/opportunities/" +
+                  id +
+                  "/dossier.pdf?as_of=" +
+                  encodeURIComponent(at)
+                }
+                download
+              >
+                PDF dossier
+              </a>
+            )}
             <button onClick={() => drawer.current?.showModal()}>
               Evidence drawer
             </button>

@@ -105,18 +105,22 @@ export default function Planning({
         >
           Download ledger
         </button>
-        <a
-          className="pdf"
-          download
-          href={
-            "/api/forecast.pdf?batch=" +
-            encodeURIComponent(batch) +
-            "&as_of=" +
-            encodeURIComponent(at)
-          }
-        >
-          Forecast PDF
-        </a>
+        {(!__DEMO__ || Date.parse(at) >= Date.parse("2026-12-15")) && (
+          <a
+            className="pdf"
+            download
+            href={
+              __DEMO__
+                ? "./forecast.pdf"
+                : "/api/forecast.pdf?batch=" +
+                  encodeURIComponent(batch) +
+                  "&as_of=" +
+                  encodeURIComponent(at)
+            }
+          >
+            Forecast PDF
+          </a>
+        )}
       </div>
       <div className="kpis">
         {[
