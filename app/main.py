@@ -5,6 +5,7 @@ from fastapi import FastAPI, Query, UploadFile
 from fastapi.responses import FileResponse
 from pydantic import AwareDatetime
 
+from .analyst import Question, answer
 from .db import deals, engine, events
 from .history import snapshots
 from .imports import import_batch
@@ -135,3 +136,12 @@ def comparison(deal_id: str, as_of: AwareDatetime):
 
     with engine.connect() as conn:
         return compare(conn, deal_id, as_of)
+
+
+@app.post("/opportunities/{deal_id}/analyst")
+def analyst(deal_id: str, question: Question):
+    view = timeline(deal_id, question.as_of)
+    cohort = (
+        comparison(deal_id, question.as_of) if question.focus == "comparison" else None
+    )
+    return answer(question, view, cohort)

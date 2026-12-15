@@ -145,3 +145,133 @@ def test_terminal_stage_requires_close(client):
     assert response.status_code == 422
     assert response.json()["detail"]["row"] == 3
     assert counts() == [0, 0, 0]
+
+
+EARLY = "2026-01-10T00:00:00Z"
+LATE = "2026-01-22T00:00:00Z"
+BASE = "/opportunities/D101/"
+
+
+def ask(client, focus="changes", at=EARLY):
+    return client.post(BASE + "analyst", json={"as_of": at, "focus": focus})
+
+
+def test_demo_and_historical_list(client):
+    assert not client.post("/demo").json()["duplicate"]
+    assert client.post("/demo").json()["duplicate"]
+    assert client.get("/samples/events.csv").content == EV
+    r = client.get("/opportunities", params={"as_of": EARLY})
+    assert r.json()["stages"] == ["Proposal"]
+    assert r.json()["total"] == 4
+    assert "lost" not in r.text and "won" not in r.text
+    assert (
+        client.get(
+            "/opportunities", params={"stage": "Closed lost", "as_of": EARLY}
+        ).json()["total"]
+        == 0
+    )
+    assert (
+        client.get(
+            "/opportunities", params={"q": "lotus", "as_of": "2026-01-03T09:04:59Z"}
+        ).json()["total"]
+        == 0
+    )
+
+
+def test_comparison_cutoff(client):
+    client.post("/demo")
+
+    def cohort(at):
+        return client.get(BASE + "comparison", params={"as_of": at}).json()
+
+    early = cohort(EARLY)
+    assert early["size"] == 3 and early["known"] == 0 and early["rate"] is None
+    assert all(not m["outcome_source"] and m["id"] != "D101" for m in early["members"])
+    assert cohort("2026-01-20T08:00:00Z")["rate"] is None
+    late = cohort(LATE)
+    assert (late["wins"], late["known"], late["rate"]) == (1, 2, 0.5)
+
+
+def test_fallback(client, monkeypatch):
+    monkeypatch.delenv("ANALYST_KEY", raising=False)
+    client.post("/demo")
+    assert ask(client, "warnings").json()["missing"]
+    assert ask(client, "warnings", LATE).json()["findings"][0]["source"] == "E03"
+    assert ask(client).json()["mode"] == "Rules-based"
+
+
+@pytest.mark.parametrize(
+    "source",
+    [
+        "event:E02",
+        "event:E03",
+        "event:E04",
+        "event:E08",
+        "cohort",
+        "invalid",
+        "timeout",
+    ],
+)
+def test_provider_boundary(client, monkeypatch, source):
+    import json
+
+    import httpx
+
+    from app import analyst
+
+    client.post("/demo")
+    monkeypatch.setenv("ANALYST_KEY", "mock")
+    monkeypatch.setenv("ANALYST_MODEL", "mock")
+
+    def mock(*args, **kwargs):
+        content = kwargs["json"]["messages"][1]["content"]
+        assert all(
+            term not in content
+            for term in ("E03", "E04", "lost", "payment terms", "renewed", "E08")
+        )
+        if source == "timeout":
+            raise httpx.ReadTimeout("timeout")
+        output = json.dumps({"findings": [{"source": source, "lens": "stage"}]})
+        if source == "invalid":
+            output = "not json"
+        return httpx.Response(
+            200,
+            request=httpx.Request("POST", "https://example.com"),
+            json={"choices": [{"message": {"content": output}}]},
+        )
+
+    monkeypatch.setattr(analyst.httpx, "post", mock)
+    response = ask(client)
+    if source == "event:E02":
+        assert (
+            response.json()["findings"][0]["fact"]
+            == "Proposal sent to procurement · Proposal"
+        )
+    else:
+        assert response.status_code == 502
+
+
+def test_provider_receives_only_visible_aggregate(client, monkeypatch):
+    from app import analyst
+
+    client.post("/demo")
+    monkeypatch.setenv("ANALYST_KEY", "mock")
+    monkeypatch.setenv("ANALYST_MODEL", "mock")
+
+    def mock(data):
+        assert data["records"] == [
+            {
+                "source": "cohort",
+                "lenses": ["comparison"],
+                "size": 3,
+                "known": 0,
+                "wins": 0,
+                "rate": None,
+            }
+        ]
+        return analyst.Selection(
+            findings=[analyst.Choice(source="cohort", lens="comparison")]
+        )
+
+    monkeypatch.setattr(analyst, "rank", mock)
+    assert ask(client, "comparison").json()["findings"][0]["source"] == "cohort"
