@@ -1,0 +1,37 @@
+{
+  "search": {
+    "first": 6.76,
+    "median": 5.055,
+    "max_warm": 5.64
+  },
+  "rewind": {
+    "first": 2.4,
+    "median": 0.835,
+    "max_warm": 1.45
+  },
+  "prediction": {
+    "first": 5.31,
+    "median": 4.55,
+    "max_warm": 5.89
+  },
+  "analytics": {
+    "first": 193.62,
+    "median": 136.39,
+    "max_warm": 147.6
+  },
+  "historical list": {
+    "first": 68.49,
+    "median": 69.56,
+    "max_warm": 81.59
+  },
+  "comparison": {
+    "first": 55.55,
+    "median": 55.4,
+    "max_warm": 60.35
+  },
+  "filtered records": {
+    "first": 55.83,
+    "median": 52.81,
+    "max_warm": 60.12
+  }
+}

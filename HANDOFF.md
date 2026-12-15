@@ -1,39 +1,41 @@
-# DealTrace handoff
+# Antigravity handoff · DealTrace
 
-Verified implementation commit **c8d4f5b13f713cd3815c649c2770049cb592fdae** on main, based on e55afb0. The following documentation commit adds this handoff and the captures. Run `git rev-parse HEAD` for the checkout tip.
+Implementation **02a4c87** on main. The next commit records the handoff, measurements and browser captures. Use `git rev-parse HEAD` to resolve the documentation tip. Original recovery branch **checkpoint/1c12211** is intact. No push or public deployment.
 
-## Restart
+[Engineering and source licenses](docs/ENGINEERING.md) · [Full model comparison](docs/EVALUATION.md) · [Query plan](docs/plan.txt) · [HTTP measurements](docs/latency.json) · [Browser evidence](docs/screens/)
 
-From the root after the first-time setup in [README](README.md), use two terminals.
+## Restart this checkout
+
+The development server and API were left running at http://localhost:5173 and http://127.0.0.1:8765/docs. After a stop, run the following from the repository root, then use a second terminal for the client.
 
 ```sh
 export PATH="$(brew --prefix postgresql@16)/bin:$PATH"
-source .venv/bin/activate
+source ../../work/venv/bin/activate
 ./db.sh start
 alembic upgrade head
-uvicorn app.main:app --port 8765
+uvicorn app.main:app --port 8765 --no-access-log
 ```
 
 ```sh
-cd web && npm run dev
+cd web
+npm run dev
 ```
 
-Open http://localhost:5173. During verification the Python environment was in ../../work/venv. The README creates a repo-local .venv for a fresh setup. DATABASE_URL in .env points to the private local cluster. Optional ANALYST_KEY, ANALYST_MODEL and ANALYST_URL stay server-side.
+On a fresh checkout create .venv and install requirements.txt, copy .env.example only when .env is absent, run the two preparation commands in ENGINEERING.md after migration, and install web dependencies with npm ci. No need to repeat preparation here. DATABASE_URL defaults to the local private socket via .env. ANALYST_KEY, ANALYST_MODEL and optionally ANALYST_URL enable server-side routing and ranking. Credentials remain out of Git. No live provider was tested. Ollama was absent.
 
-## Boundaries
+## Data and contracts
 
-Alembic b0e940b28d69 remains current. import_batches stores content hashes, opportunities holds current snapshots, deal_events stores occurrence and recording times. Every table carries is_demo. Timeline replay and the PostgreSQL cohort and search queries must filter both timestamps. Keep current snapshots out of historical requests.
+PostgreSQL 16 revision 0014a54fd59a adds opening_profiles and batch indexes to import_batches, opportunities and deal_events. Two main database batches contain 10,004 deals, 77,322 events and 10,000 generated profiles. Every row belongs to a fictional environment. Public files are separate under ignored local/. Keep those files together with the models, reports and prior runs. The original nine events and samples are unchanged. Earlier research artifacts in local/ used the server timezone. The active UTC reports are India 987d82aa69b0, Maven 21126ef29a89 and Salvirt c54fed17d35f.
 
-GET /health, GET /samples/{file}, POST /demo, POST /import, GET /opportunities and per-opportunity GET /timeline, GET /comparison and POST /analyst under /opportunities/{id}. See README for examples.
+GET /health, /sources, /models, /samples/{file}, /opportunities and /opportunities/{id}/timeline, /comparison, /prediction. POST /demo, /import, /metrics (records=true for pages), /movement, /ask and /opportunities/{id}/analyst. The Vite proxy strips /api. History requires occurrence and record time at or before as_of. Do not substitute current snapshots. Cohorts and charts use one batch. The UI clears historical state on explicit return to latest. Use IN00003 for the day-14 explanation. D101 stays model-ineligible.
 
-## Verified locally
+## Verified
 
-- PostgreSQL 16 migration on a fresh database and schema drift check passed. Original local data still contains D101–D104. Pytest passed 24 cases including all 13 original cases. Ruff, Oxlint, TypeScript, Prettier and Vite build passed.
-- Chromium 1440×950 and 390×950 passed demo, Jan 10, Jan 19 before and at 09:00 UTC, no-key fallback, event focus and cohort expansion. Delayed deal, cutoff and analyst response checks passed. Desktop invalid row 3 left zero matching rows, then valid and duplicate uploads passed. Browser imports used disposable databases. See [GIF](docs/rewind.gif) and [mobile capture](docs/mobile.png).
-- Mock provider passed supported and invalid citations, cutoff filtering, invalid JSON and timeout tests. No live provider was configured or tested. The analyst ranks controlled findings for three questions. Starlette warns about its test client dependency. No local blocker.
+- `python -m pytest -q` passed 32 tests including the original 24. `ruff check app migrations tests`, fresh migration, `alembic check`, `cd web && npm test && npm run lint && npm run build` passed. Three Node tests cover quarterly calculations and export quoting. Starlette warns about httpx and Vite reports the large ECharts bundle and Lucide directives.
+- Run `python tests/workspaces.py` with the prepared demo and no provider. Chromium covered seven destinations at 375, 390, 430, 768, 1024, 1280, 1440 and 1920 pixels. It verified chart tables, CSV and PNG downloads, historical drill-through, D101 JSON export, peer selection, evidence drawer, contribution clicks and dark mode. CAPTURE_DEMOS=yes overwrites the local screenshot set. Only use it on a demo-only database.
+- The original browser workflow ran with network routing to a separate local disposable database. It passed the fresh and duplicate demo, Jan 10 and Jan 19 cutoff boundaries, rules-based answers, citations, late deal/cutoff/answer responses, invalid row 3 with zero partial writes, successful and duplicate import, search and no-history checks. The original README browser command targets a blank disposable database without generated data.
+- On this local Mac with Vite and a fresh Chromium page, the last run reached visible KPIs in 940 ms and the first chart canvas in 945 ms. These are navigation-to-element timings including network and startup, not final animation paint. JavaScript heap after the walkthrough was 55,331,746 bytes, not total browser RSS. Use `PYTHONPATH=. python tests/benchmark.py` for localhost sequential calls with a reused client and warmed API. Ten measured calls after one discarded request gave median search 5.06 ms, rewind 0.84 ms, prediction 4.55 ms, aggregate analytics 136.39 ms, historical list 69.56 ms, comparison 55.4 ms and filtered page 52.81 ms. A separate cold prediction took 752 ms including imports. EXPLAIN ANALYZE measured 138.56 ms for the generated population. No concurrency or production SLO claims.
 
-## Intelligence track
-Recovery branch checkpoint/1c12211. Run alembic upgrade head then python -m app.prepare for the pinned public files and fictional Indian batch. Profiles attach to first evidence. Comparisons require the same batch. Raw data stays in ignored local/.
-Analytics milestone: POST /metrics uses UTC first-observation cohorts, /sources exposes local provenance. See docs/plan.txt.
-Training milestone: python -m app.training persists local versioned models. Only India allows day-14 inference, beginning 2026. Maven selected the prior. Salvirt is retrospective.
-UI and question tools: seven destinations, source-specific analytics, deterministic /ask and optional validated provider routing. Run checks below before release.
+## Limitations and next work
+
+No local blocker. Predictions are simulated day-14 replays, never scores for user uploads. The generated model discriminates weakly and closed-only evaluation is censored. The public data does not provide historical evidence. No live-provider guarantee. The deterministic assistant recognizes a limited vocabulary and fixed 14-day rule. It handles deal questions in Autopsy and business questions separately. Cancellation discards stale results but cannot guarantee termination of upstream work. Saved views are one local slot per batch. Scope includes only supported observations. Data aggregation reconstructs a batch per request, the historical list still runs separate count and stage queries, and large peer sets render eagerly. Use measured workload before adding a cache. The generated opening profiles lack separate event histories for dimension changes. The JSON investigation export includes visible timeline evidence, not a full printable analyst dossier. Screens were checked with Chromium, not Safari or a physical device.
