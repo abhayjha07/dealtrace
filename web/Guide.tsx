@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, useState } from "react";
-import { Business, INDIA, DEMO } from "./Business";
+import { Business } from "./Business";
+import { INDIA, DEMO } from "./sources";
 import { Modal } from "./Help";
 import { Assistant } from "./Assistant";
 import Planning from "./Planning";

@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useData } from "./api";
 import { Plot } from "./Visual";
-import { download } from "./Investigation";
+import { download } from "./download";
 import { Download, FileText } from "lucide-react";
 
 type Metric = {

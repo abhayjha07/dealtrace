@@ -7,7 +7,7 @@ import {
   Download,
   Sparkles,
 } from "lucide-react";
-import { download } from "./Investigation";
+import { download } from "./download";
 import { Plot } from "./Visual";
 import type { Scope } from "./Business";
 

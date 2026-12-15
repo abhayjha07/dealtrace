@@ -42,15 +42,9 @@ import { readPreference, remember, welcomeKey } from "./preferences";
 const Guide = lazy(() => import("./Guide"));
 
 import { api, useData, stamp } from "./api";
-import {
-  Business,
-  Catalog,
-  INDIA,
-  DEMO,
-  label,
-  type Sources,
-  type Scope,
-} from "./Business";
+import { Business, type Scope } from "./Business";
+import { Catalog } from "./Catalog";
+import { INDIA, DEMO, label, type Sources } from "./sources";
 
 const DealAutopsy = lazy(() => import("./DealAutopsy"));
 const Lab = lazy(() => import("./Lab").then((m) => ({ default: m.Lab })));

@@ -8,12 +8,9 @@ export function compactINR(n: number | null | undefined): string {
 }
 
 export function compactCurrency(n: number | null | undefined): string {
-  if (n === null || n === undefined || Number.isNaN(n)) return "Unavailable";
-  const sign = n < 0 ? "-" : "";
-  const abs = Math.abs(n);
-  if (abs >= 1e7) return `${sign}₹${(abs / 1e7).toFixed(2)} Cr`;
-  if (abs >= 1e5) return `${sign}₹${(abs / 1e5).toFixed(1)} L`;
-  return `${sign}₹${abs.toLocaleString("en-IN", { maximumFractionDigits: 0 })}`;
+  const value = compactINR(n);
+  if (value === "Unavailable") return value;
+  return value.startsWith("-") ? `-₹${value.slice(1)}` : `₹${value}`;
 }
 
 export function exactINR(n: string | number | null | undefined): string {

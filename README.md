@@ -1,137 +1,24 @@
-![DealTrace — Revenue intelligence and historical deal analysis](docs/media/banner.svg)
-
 # DealTrace
 
-**What did the sales team know before the deal was lost?** DealTrace lets revenue operations teams rewind an opportunity to a specific instant, inspect the records available then and compare it with similarly priced deals.
+DealTrace helps sales operations teams investigate lost deals. Rewind an opportunity to a specific time and inspect the CRM evidence the team could have seen then.
 
-[**Live demo**](https://abhayjha07.github.io/dealtrace/) · [Run locally](#start-locally) · [Ten recorded workflows](docs/TOUR.md) · [Engineering notes](docs/ENGINEERING.md) · [![Checks](https://github.com/abhayjha07/dealtrace/actions/workflows/checks.yml/badge.svg)](https://github.com/abhayjha07/dealtrace/actions/workflows/checks.yml)
+[**Live demo**](https://abhayjha07.github.io/dealtrace/) · [Run locally](#start-locally) · [Walkthroughs](docs/TOUR.md) · [Engineering guide](docs/ENGINEERING.md)
 
-![Investigate the ₹12 lakh Lotus Logistics deal, from first call to the evidence report](docs/media/investigation.gif)
+![Guided investigation of the ₹12 lakh Lotus Logistics deal](docs/media/investigation.gif)
 
-The demo runs entirely in your browser with **10,004 fictional opportunities and 77,322 events**. Choose **Investigate a ₹12 lakh deal** to follow the case above or [preview the product tour](docs/media/tour.gif). Replay either walkthrough from the question mark in the toolbar. Use the local edition for CSV imports, persistent reviews, the full analyst and custom reports.
+The browser demo includes 10,004 fictional opportunities and 77,322 events. Choose **Investigate a ₹12 lakh deal** to replay Lotus Logistics, or open the Help Center to start the product tour. The local edition adds CSV imports, saved follow-up reviews, live model inference and custom reports.
 
-[Deal Autopsy](#deal-autopsy) · [Analytics](#revenue-analytics) · [Forecasting](#forecasting-and-scenarios) · [Models](#model-evaluation) · [Architecture](#architecture) · [Testing](#testing)
+## Historical evidence
 
-## Deal Autopsy
-
-Lotus Logistics was considering a ₹12 lakh purchase. The buyer raised payment terms on January 9. Someone entered that conversation on January 14. A January 10 review must exclude it. The workspace pairs a compact deal selector, dual-clock interactive timeline (distinguishing occurrence and recording dates), playback/zoom controls, chronological evidence feed, inspector panel, and comparison/analyst drawers.
-
-| Cutoff in January 2026, UTC | Visible evidence | What the reviewer sees |
-|---|---|---|
-| 10th at 00:00 | E01, E02 | Discovery call, then Proposal. Outcome unavailable. |
-| 14th at 08:00 | E01–E03 | The January 9 request for revised payment terms appears. |
-| 19th at 09:00 | E01–E04 | The January 18 loss becomes visible. |
-
-For event $e$ and cutoff $t$, both clocks must pass.
+Lotus Logistics raised payment terms on January 9, 2026. The CRM entry arrived January 14. A January 10 review shows only the discovery call and proposal. The January 18 loss becomes visible when its closing entry arrives January 19 at 09:00 UTC.
 
 ```math
 V(t)=\lbrace e\mid t_{\mathrm{occurred}}(e)\le t \land t_{\mathrm{recorded}}(e)\le t\rbrace
 ```
 
-```mermaid
-flowchart LR
-  A[Event occurred] --> C{Both times at or before cutoff?}
-  B[Entry recorded] --> C
-  C -->|Yes| D[Replay visible observations]
-  C -->|No| E[Exclude event]
-  D --> F[State and supporting event IDs]
-  F --> G[Timeline and report]
-```
+The last visible nonblank observation supplies each field and its supporting event ID. The outcome stays unavailable until a closing event is visible. Peer comparisons use the same batch and a visible amount within ±10%.
 
-Each field keeps its last visible nonblank value. Only a visible closing event resolves the outcome. Missing evidence stays unavailable. Peers come from the same import batch within ±10% of the visible amount. Their win rate requires at least two known closures.
-
-[Side-by-side review](docs/media/comparison.png) · [January 10 investigation PDF](docs/release/D101.pdf) · [Scored example PDF](docs/release/IN00003.pdf)
-
-## Revenue analytics
-
-Start with a cohort, select a chart segment and inspect the underlying opportunities. The dashboard groups by first observation. Action Center ranks unresolved deals by follow-up date, inactivity, proposal status and missing information. Local notes have their own server timestamps and never overwrite CRM events.
-
-![Revenue overview, chart inspection and pipeline filtering](docs/media/overview.gif)
-
-With wins $W$, losses $L$, visible unresolved value $P$ and mean closed cycle in days $D$, the dashboard computes win rate and daily velocity.
-
-```math
-r=\frac{W}{W+L},\qquad v=\frac{P r}{D}
-```
-
-Velocity is an observed INR-per-day indicator. A missing denominator means the metric is unavailable.
-
-### Evidence-linked analyst
-
-Ask **Which opportunities have been inactive for 21 days?** Then ask **What about the South region?** Select a result to inspect its timeline. Local rules work without credentials. The full application accepts bounded analytical operations and runs parameterized SQL. An optional provider can classify a question or rank evidence. The server validates references and supplies numerical facts.
-
-[Analyst recording](docs/media/analyst.gif) · [Action Center recording](docs/media/actions.gif) · [Interactive charts](docs/media/analytics.gif)
-
-## Forecasting and scenarios
-
-[Forecast](https://abhayjha07.github.io/dealtrace/#forecast) uses the month a win first becomes visible. It replays each forecast before adding that month's actual. After twelve months of initial history, the synthetic series supports **35 rolling forecasts** from January 2024 through November 2026.
-
-| Method | MAE, ₹ Cr | RMSE, ₹ Cr | WAPE |
-|---|---:|---:|---:|
-| Previous month | 1.955 | 2.434 | 12.82% |
-| Three-month mean | 2.106 | 2.548 | 13.81% |
-| Same month last year | 3.154 | 4.580 | 20.68% |
-| Weighted opening pipeline | 1.656 | 2.021 | **10.86%** |
-| Fixed equal blend | 1.814 | 2.174 | 11.90% |
-
-The weighted method led this replay. The displayed forecast keeps the predefined equal blend of weighted pipeline and recent average to avoid choosing a winner on the same months used to assess it.
-
-### Forecast formulas and uncertainty
-
-Let $P_t$ be opening pipeline and $B_t$ the value won during month $t$ from its opening deals. The weight is the trailing realization ratio for opening deals.
-
-```math
-\widehat R_t=P_t\frac{\sum_{i=1}^{6}B_{t-i}}{\sum_{i=1}^{6}P_{t-i}}
-```
-
-For signed errors $e_t$ and actuals $y_t$ across $n$ months, the errors are measured as follows.
-
-```math
-\mathrm{MAE}=\frac{\sum_t |e_t|}{n},\quad
-\mathrm{RMSE}=\sqrt{\frac{\sum_t e_t^2}{n}},\quad
-\mathrm{WAPE}=\frac{\sum_t |e_t|}{\sum_t y_t}
-```
-
-Zero months stay in the evaluation. WAPE is unavailable when total revenue is zero. The downside and upside use residual ranks from up to 18 prior errors. They carry no coverage guarantee.
-
-[Scenarios](https://abhayjha07.github.io/dealtrace/#scenarios) lets you vary conversion, deal size, capacity, follow-up time, discounts and hiring cost. Compare named cases and export the assumptions. These are hypothetical calculations. The fictional backtest cannot establish commercial accuracy or causal effects.
-
-[Forecast replay](docs/media/forecast.gif) · [Scenario recording](docs/media/scenarios.gif) · [Forecast PDF](docs/release/forecast.pdf)
-
-## Model evaluation
-
-| Dataset | ROC-AUC | Average precision | F1 | Balanced accuracy | Brier | Log loss |
-|---|---:|---:|---:|---:|---:|---:|
-| Generated India | 0.591 | 0.514 | 0.332 | 0.544 | 0.241 | 0.674 |
-| Maven | 0.500 | 0.635 | 0.777 | 0.500 | 0.232 | 0.656 |
-| Salvirt | 0.795 | 0.750 | 0.767 | 0.745 | 0.180 | 0.541 |
-
-- **India** provides two clocks and known provenance for testing replay. The logistic model is eligible only for generated opportunities still unresolved at day 14, with that snapshot in 2026. Independent outcome noise limits ranking. Additional engagement features failed to improve discrimination consistently across days 7, 14 and 30. The original classifier stays in place.
-- **Maven** is fictional. The constant prior had the best validation log loss. Predicting the common class produces a high F1 here despite zero ranking skill.
-- **Salvirt** has 448 retrospective rows. Identical input profiles stayed together across folds. The repeated grouped evaluation lacks an independent temporal holdout. Neither external benchmark has the recording history needed for deal rewind.
-
-```mermaid
-flowchart LR
-  A[Generated events] --> B[Open at day 14]
-  B --> C[Temporal partitions]
-  C --> D[Fit encoder on training data]
-  D --> E[Compare four classifiers]
-  E --> F[Validate and calibrate]
-  F --> G[Evaluate known 2026 outcomes]
-  F --> H[Checksummed local model]
-  H --> I[Eligible replay and contributions]
-```
-
-For logistic score $z$ and fitted calibration parameters $a,b$, the served probability and Brier score are
-
-```math
-z=\beta_0+\beta^\top x,\qquad p=\frac{1}{1+\exp(-(az+b))},\qquad
-\mathrm{Brier}=\frac{1}{n}\sum_{i=1}^{n}(p_i-y_i)^2
-```
-
-The public example for **IN00003** shows saved contributions. Live inference requires trusted local artifacts. A stronger evaluation needs real longitudinal CRM records with reliable entry times, repeated accounts, directed interactions and an unseen future cohort.
-
-[Model Lab](https://abhayjha07.github.io/dealtrace/#model-lab) · [Full evaluation](docs/EVALUATION.md) · [Horizon study and benchmarks](docs/release/REPORT.md) · [Model PDF](docs/release/models.pdf)
+[January 10 evidence PDF](docs/release/D101.pdf) · [Historical rewind recording](docs/media/rewind.gif) · [API examples and CSV contract](docs/ENGINEERING.md#try-the-api)
 
 ## Architecture
 
@@ -149,22 +36,19 @@ flowchart LR
   API --> PDF[ReportLab]
 ```
 
-The diagram describes the local application. The [public edition](docs/ENGINEERING.md#public-edition) replaces HTTP operations with in-browser calculations over a downloadable fictional fixture. It makes no provider calls and cannot write to a shared database.
+FastAPI and PostgreSQL reconstruct historical state and calculate metrics. The React client displays that state in ECharts, Deal Autopsy and forecast workspaces. The static edition performs replay in the browser using a downloadable fictional fixture. It is read-only and includes fixed sample PDFs and one saved prediction. The local edition assumes a single trusted operator.
 
-```mermaid
-erDiagram
-    IMPORT_BATCHES ||--o{ OPPORTUNITIES : contains
-    IMPORT_BATCHES ||--o{ DEAL_EVENTS : records
-    OPPORTUNITIES ||--o{ DEAL_EVENTS : has
-    OPPORTUNITIES ||--o| OPENING_PROFILES : describes
-    DEAL_EVENTS ||--o{ OPENING_PROFILES : supports
-    OPPORTUNITIES ||--o{ REVIEW_LOG : receives
-```
+[Storage and schema](docs/ENGINEERING.md#architecture-and-storage) · [Public build](docs/ENGINEERING.md#public-edition) · [Interactive analytics](docs/media/analytics.gif)
 
-- **app/** contains API routes, imports, replay, analytics, forecasting, training and reporting.
-- **web/** contains the TypeScript client and public data adapter.
-- **migrations/** versions the schema. **samples/** contains the four-deal fixture.
-- **demo/** holds public fictional data. **tests/** and **docs/** contain checks, reports and recorded examples.
+## Evaluation and forecasting
+
+The India model uses observations visible at day 14 for unresolved generated opportunities. Training, validation and calibration precede the evaluated 2026 outcomes. The selected logistic model reached **0.591 ROC-AUC** on that synthetic test set. Maven's selected constant prior scored **0.500**, and Salvirt scored **0.795** under repeated grouped validation without a temporal holdout. These studies measure different populations.
+
+The forecast assigns wins to their first visible month. Across 35 rolling months from January 2024 through November 2026, the weighted opening pipeline achieved **10.86% WAPE** and ₹1.656 Cr MAE. The displayed fixed blend achieved **11.90% WAPE** and ₹1.814 Cr MAE. Its empirical error band has no guaranteed coverage. Scenarios show the arithmetic consequences of chosen assumptions.
+
+In the local API benchmark, historical search took 53.63 ms at the median and a 25-peer response was 4,757 bytes. See the [workload and baseline](docs/ENGINEERING.md#performance-and-regression-checks).
+
+[Model methods and results](docs/EVALUATION.md) · [Forecast formulas](docs/ENGINEERING.md#planning-and-review-rules) · [Forecast replay](docs/media/forecast.gif) · [Scenario recording](docs/media/scenarios.gif)
 
 ## Start locally
 
@@ -173,7 +57,7 @@ Use Python 3.14, Node.js 26 with npm and PostgreSQL 16 tools on PATH. Run as an 
 ```sh
 git clone https://github.com/abhayjha07/dealtrace.git
 cd dealtrace
-python3 -m venv .venv
+python3.14 -m venv .venv
 . .venv/bin/activate
 python -m pip install -r requirements-dev.txt
 npm --prefix web ci
@@ -204,7 +88,7 @@ python tests/publication.py
 (cd web && npm run lint && npm test && npm run build && npm run demo)
 ```
 
-The prepared workspace runs 46 backend tests and 20 frontend tests. [CI](.github/workflows/checks.yml) exercises a disposable PostgreSQL instance, production and static demo builds, Ruff, Oxlint, Prettier, and Playwright checks in Chromium.
+CI adds PostgreSQL-backed browser tests for imports, delayed evidence and the public desktop and mobile flows. Two model tests require prepared local artifacts. See [browser checks and benchmarks](docs/ENGINEERING.md#performance-and-regression-checks) and [CI](.github/workflows/checks.yml).
 
 ## License and attribution
 

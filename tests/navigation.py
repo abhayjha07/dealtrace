@@ -52,5 +52,7 @@ with sync_playwright() as pw:
         }
     assert not errors, errors
     print(results)
-    Path("docs/release/navigation.json").write_text(json.dumps(results, indent=2))
+    output = Path("local/benchmarks/navigation.json")
+    output.parent.mkdir(parents=True, exist_ok=True)
+    output.write_text(json.dumps(results, indent=2))
     browser.close()

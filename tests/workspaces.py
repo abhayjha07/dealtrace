@@ -18,7 +18,7 @@ p.on(
 def snap(name):
     p.wait_for_timeout(380)
     if os.getenv("CAPTURE_DEMOS") == "yes":
-        p.screenshot(path="docs/screens/" + name + ".png")
+        p.screenshot(path="local/screens/" + name + ".png")
 
 
 def nav(n):

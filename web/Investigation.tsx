@@ -1,3 +1,4 @@
+import { download } from "./download";
 import { useState, useEffect, useMemo } from "react";
 import {
   type Timeline,
@@ -16,8 +17,6 @@ import {
   ZoomIn,
   ZoomOut,
   Maximize,
-  Download,
-  FileText,
   Clock,
   Check,
   RotateCcw,
@@ -28,16 +27,6 @@ import {
   ChevronRight,
   AlertTriangle,
 } from "lucide-react";
-
-export function download(name: string, text: string) {
-  const link = document.createElement("a");
-  link.href = URL.createObjectURL(
-    new Blob([text], { type: "text/plain;charset=utf-8" }),
-  );
-  link.download = name;
-  link.click();
-  setTimeout(() => URL.revokeObjectURL(link.href), 1000);
-}
 
 type Prediction = {
   unavailable?: string;
@@ -1142,8 +1131,6 @@ export function getD101QuickCheckpoints() {
     { label: "19 Jan 09:00", iso: "2026-01-19T09:00:00Z" },
   ];
 }
-
-export { FileText, Download };
 
 export function Rewind({
   at,

@@ -1,6 +1,6 @@
 # Recorded walkthroughs
 
-[Live demo](https://abhayjha07.github.io/dealtrace/) · [Installation](../README.md#start-locally) · [Technical review](release/REPORT.md)
+[Live demo](https://abhayjha07.github.io/dealtrace/) · [Installation](../README.md#start-locally) · [Engineering guide](ENGINEERING.md)
 
 The public edition is read-only. The guided paths and revenue workflows below use that browser build. Local review tracking uses disposable PostgreSQL data.
 
@@ -71,3 +71,7 @@ The local edition supports writing and reviewing follow-ups. This recording uses
 [Overview](media/overview.png) · [Pipeline](media/pipeline.png) · [Analytics](media/analytics.png) · [Forecast](media/forecast.png) · [Scenario result](media/scenario-result.png) · [Review queue](media/actions.png) · [Review form](media/follow-up.png) · [Conversation](media/analyst.png) · [Model Lab](media/models.png) · [Data sources](media/sources.png) · [Dark theme](media/dark.png) · [Mobile](media/mobile.png)
 
 [Public desktop](media/public-1440.png) · [Public mobile](media/public-390.png)
+
+[Action queue](release/actions.png) · [Paged peers](release/peers.png) · [Filtered export](release/records.png) · [Provider settings](release/provider.png) · [Welcome dialog](media/welcome.png)
+
+Mobile captures cover [actions](release/actions-mobile.png), [analyst](release/analyst-mobile.png), [forecast](release/forecast-mobile.png), [scenarios](release/scenarios-mobile.png) and [provider settings](release/provider-mobile.png).

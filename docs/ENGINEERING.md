@@ -1,6 +1,6 @@
-# Revenue intelligence engineering notes
+# DealTrace engineering guide
 
-[Phase 4 audit, horizon study, gallery and benchmarks](release/REPORT.md) · [Operator handoff](../HANDOFF.md)
+[Local setup](../README.md#start-locally) · [Model evaluation](EVALUATION.md) · [Product walkthrough](TOUR.md)
 
 ## Reproduce
 
@@ -30,6 +30,22 @@ Run `python tests/guides.py` against the static server below or pass the populat
 
 ## Metric contract
 
+```mermaid
+flowchart LR
+  A[Event occurred] --> C{Both times at or before cutoff?}
+  B[Entry recorded] --> C
+  C -->|Yes| D[Replay visible observations]
+  C -->|No| E[Exclude event]
+  D --> F[State and supporting event IDs]
+  F --> G[Timeline and report]
+```
+
+For wins $W$, losses $L$, visible unresolved value $P$ and mean closed cycle $D$ days, observed velocity is in INR per day.
+
+```math
+r=\frac{W}{W+L},\qquad v=\frac{P r}{D}
+```
+
 Quarterly badges compare the latest eligible opening quarters only if consecutive. Both must be complete UTC calendar periods within the date filter with at least 80% resolved. Revenue changes divide by previous won revenue and omit unavailable or zero baselines. Win-rate changes use percentage points. Quarterly forecast bars require three actuals and three estimates. The forecast uses the entire generated source. The overview hides that estimate under population filters.
 
 All historical paths require both occurrence and recording at or before the cutoff. The last nonblank observation per field wins in occurrence, recording, ID order. Only a visible won or lost event resolves a deal. The server never imputes a current snapshot into a historical population. Retrospective mode means all evidence available by the displayed current time. Historical mode restricts the screen and exported JSON to the visible evidence. Earlier requests are aborted or discarded when the scope changes.
@@ -52,6 +68,16 @@ Calibration error uses ten equal-width bins weighted by sample count. PR-AUC use
 
 ## Architecture and storage
 
+```mermaid
+erDiagram
+    IMPORT_BATCHES ||--o{ OPPORTUNITIES : contains
+    IMPORT_BATCHES ||--o{ DEAL_EVENTS : records
+    OPPORTUNITIES ||--o{ DEAL_EVENTS : has
+    OPPORTUNITIES ||--o| OPENING_PROFILES : describes
+    DEAL_EVENTS ||--o{ OPENING_PROFILES : supports
+    OPPORTUNITIES ||--o{ REVIEW_LOG : receives
+```
+
 Vite serves the TypeScript shell on loopback (default port 5173, configurable via `VITE_PORT` and `API_TARGET`) and strips `/api` when forwarding to FastAPI. The synchronous API uses one SQLAlchemy pool, indexed on `deal_events (batch_id, recorded_at, occurred_at)` via Alembic revision `0ec518b475fa`. PostgreSQL computes scoped snapshots and aggregations. There is no separate task queue or external CRM. Client pages and chart sub-bundles are split and loaded on demand. Named views use browser storage scoped by dataset, with forecast month added for scenarios. Theme, collapsible navigation, and table column settings are browser-wide. Navigation links preserve `aria-current="page"`, support browser history (`pushState`/`popstate`/`hashchange`), and keep historical orientation across workspaces while explicitly gating Research pages that require latest snapshots. The side drawer writes only personal review entries.
 
 |Relation|Keys and meaning|
@@ -66,7 +92,23 @@ See [CSV fields](#csv-contract) and [OpenAPI](http://127.0.0.1:8765/docs). For a
 
 ## Planning and review rules
 
-Forecast is restricted to the fictional India batch. Use the UTC first of the selected month, capped at 1 December 2026. Include entries strictly before this boundary on both clocks. A win is recognized once when recorded at the then-known deal value. Opening pipeline sums priced, unresolved deals carried into the month. The weighted method multiplies that value by the previous six months' wins from opening deals divided by their summed opening pipeline. Zero exposure contributes zero. The displayed forecast averages this result and the previous three monthly actuals. Earlier forecasts are frozen before each actual. After six residuals add the empirical 10th and 90th ranks of the last 18 signed errors to the blend with a floor of zero. This descriptive band has no nominal confidence guarantee. Calendar quarters sum available monthly observations. The ledger includes realized win event IDs. Use the batch and month boundary to reconstruct exposure. New estimates stop at the coverage limit.
+For opening exposure $P_t$ and revenue $B_t$ won from that opening pipeline, the weighted forecast uses the trailing realization ratio.
+
+```math
+\widehat R_t=P_t\frac{\sum_{i=1}^{6}B_{t-i}}{\sum_{i=1}^{6}P_{t-i}}
+```
+
+The replay includes zero-revenue months and scores each method over the same 35 months. With signed errors $e_t$ and actuals $y_t$, the error measures are
+
+```math
+\mathrm{MAE}=\frac{\sum_t |e_t|}{n},\quad
+\mathrm{RMSE}=\sqrt{\frac{\sum_t e_t^2}{n}},\quad
+\mathrm{WAPE}=\frac{\sum_t |e_t|}{\sum_t y_t}
+```
+
+[Forecast ledger and measured results](release/forecast.json).
+
+Forecast is restricted to the fictional India batch. Use the UTC first of the selected month, capped at 1 December 2026. Include entries strictly before this boundary on both clocks. A win is recognized once when recorded at the then-known deal value. Opening pipeline sums priced, unresolved deals carried into the month. The weighted method multiplies that value by the previous six months' wins from opening deals divided by their summed opening pipeline. Zero exposure contributes zero. The displayed forecast averages this result and the previous three monthly actuals. Earlier forecasts are frozen before each actual. After six residuals add the empirical 10th and 90th ranks of the last 18 signed errors to the blend with a floor of zero. This descriptive band has no nominal confidence guarantee. Quarterly forecast bars require three actuals and three estimates. The ledger includes realized win event IDs. Use the batch and month boundary to reconstruct exposure. New estimates stop at the coverage limit.
 
 Scenario inputs are relative fractions except for additional seats and user-supplied monthly seat cost in INR. Estimated revenue equals the monthly blend times (1 + conversion uplift) times (1 + contract change) times (1 − discount) times min(1 + lead change, 1 + seats / 12) divided by (1 − cycle reduction) and by (1 − 0.1 × follow-up reduction). Twelve is the fictional team size. The 10% delay share and capacity rule are assumptions. Sensitivity changes one lever at a time. Incremental cost is seats times cost, unavailable for new hires without a cost. No payroll, acquisition costs, causal elasticity or profit are inferred. Saved scenarios are hidden during historical replay.
 
@@ -76,7 +118,7 @@ The analyst parses ISO opening ranges, quarter references, rolling days, region,
 
 ## Local access, backup and privacy
 
-PostgreSQL 16 is socket-only. In pgAdmin Desktop on the same Mac under the same user, choose Register → Server. Use any display name such as DealTrace local. On Connection, enter the directory printed by the following command as Host name/address. Port **5432**, maintenance database **dealtrace**, username **dealtrace**. Leave the password empty for this private trust socket. Do not substitute localhost. The directory changes after a restart. Recheck the host and restart FastAPI if it changes. Verified using pgAdmin's bundled psql.
+PostgreSQL 16 is socket-only. In pgAdmin Desktop on the same Mac under the same user, choose Register → Server. Use any display name such as DealTrace local. On Connection, enter the directory printed by the following command as Host name/address. Port **5432**, maintenance database **dealtrace**, username **dealtrace**. Leave the password empty for this private trust socket. Do not substitute localhost. The directory changes after a restart. Recheck the host and restart FastAPI if it changes. The default socket belongs to the local PostgreSQL cluster.
 
 ```sh
 cat .pgdata/socket-dir
@@ -100,13 +142,13 @@ psql -d "verify_$stamp" -c 'select count(*) from deal_events'
 
 Retain encrypted copies of trusted model artifacts and manifests separately. The database backup excludes browser storage and models. Restore rehearsal used a separate temporary cluster. Import validation is atomic. The combined CSV payload has a 32 MiB application limit after multipart parsing. PDF text is escaped, CSV text formula prefixes are guarded and API responses use no-store. POST requests from unexpected browser origins are refused. No wildcard CORS. These are local precautions, not authentication. Keep the services on loopback. Local files, secrets and private exports must stay out of Git. The release fixtures contain only fictional data and aggregate evaluations. Never enable screenshot capture with customer data. A browser profile can retain search terms and settings.
 
-Configure ANALYST_MODEL, ANALYST_KEY and optionally ANALYST_URL only on the server. The provider page reads status and tests an explicitly configured router with a synthetic question. An OpenAI-compatible local server must support chat completions and JSON objects. For an existing compatible Ollama installation the local route would be http://127.0.0.1:11434/v1/chat/completions. No Ollama installation or live credentials were found. No live routing was tested. A configured endpoint may receive questions or visible CRM evidence. Obtain permission before enabling it. Invalid provider replies fail visibly. Local rules operate without credentials.
+Configure ANALYST_MODEL, ANALYST_KEY and optionally ANALYST_URL only on the server. The provider page reads status and tests an explicitly configured router with a synthetic question. An OpenAI-compatible local server must support chat completions and JSON objects. For an existing compatible Ollama installation the local route would be http://127.0.0.1:11434/v1/chat/completions. Live provider execution has not been verified for this release. A configured endpoint may receive questions or visible CRM evidence. Obtain permission before enabling it. Invalid provider replies fail visibly. Local rules operate without credentials.
 
 Before hosting for multiple people, add identity, role checks, tenant ownership on every row and artifact, enforced database separation, personal note permissions, TLS, secret rotation, CSRF controls, request limits before multipart processing, rate limits, job timeouts, encrypted backup retention, export auditing, deletion policies, monitoring and independent privacy and accessibility testing. The current application shares one local trust boundary.
 
 ## Public edition
 
-Run `cd web && npm run demo`. The packaging script assembles dist-demo from bundled modules, fonts, license notices, four example PDFs and demo/fictional.bin. Serve that directory with `python -m http.server 8144 --bind 127.0.0.1 --directory dist-demo`. Run `python tests/pages.py` at the repository root. Publish only the contents of dist-demo to the gh-pages branch. GitHub Pages serves that branch at its root. The optional Docker Compose setup runs the local application and is unrelated to Pages.
+Run `cd web && npm run demo`. The packaging script assembles dist-demo from bundled modules, fonts, license notices, four example PDFs and demo/fictional.bin. Serve that directory with `python -m http.server 8144 --bind 127.0.0.1 --directory dist-demo`. From the repository root run `python tests/pages.py` against the local static server. After publishing, pass the public URL to the same test. Set `CAPTURE_DEMOS=yes` only when intentionally refreshing fictional screenshots. Publish only the contents of dist-demo to the gh-pages branch. GitHub Pages serves that branch at its root. The optional Docker Compose setup runs the local application and is unrelated to Pages.
 
 The binary fixture is gzip-compressed JSON. Its records arrays contain opportunity ID, event ID, UTC occurrence and recording seconds, kind, description, observed name, INR and stage. Profiles contain opportunity ID, industry, product, rep, team, region, channel, budget, authority and competition. The export is limited to the two fictional batches with pinned IDs in app/history.py. It also contains the historical forecast ledger, aggregate model reports without high-error rows and one fixed IN00003 explanation. Do not export a new database wholesale. Never include notes, uploaded data, serialized classifiers or source benchmark rows.
 
@@ -160,3 +202,20 @@ Use UTF-8 comma-separated files with a header, one record per row and standard C
 - Both times use ISO 8601 with seconds, optional microseconds and Z or an offset like +05:30. recorded_at must be at or after occurred_at.
 - Use true or false for is_demo (default false). Every row must agree. The batch inherits the same flag.
 - A validation failure returns HTTP 422 with detail.file, detail.row (header is row 1) and detail.message for the first error. Both files are checked before inserting in one transaction. The SHA-256 batch ID covers the exact file bytes with a length prefix. Identical retries return duplicate=true. Changed files with existing IDs are rejected. DealTrace handles small in-memory uploads and has no update or merge operation.
+
+## Performance and regression checks
+
+| Workload | Earlier baseline | V2 measurement |
+| --- | ---: | ---: |
+| Search median | 5.35 ms | 4.71 ms |
+| Historical list median | 68.41 ms | 53.63 ms |
+| Timeline median | 0.84 ms | 0.93 ms |
+| Analytics median | 133.62 ms | 152.55 ms |
+| Full peer response | 118,793 bytes | 118,793 bytes |
+| Browser peer page | Full response | 4,757 bytes |
+
+[Baseline](release/baseline.json) and [current readings](release/v2-load.json) are local observations under different loads. The API check makes 30 warm requests per route. The larger metrics response includes separate open and closed stage totals. The [navigation run](release/navigation.json) observed 497 ms to first KPIs including dismissal, 786 ms to first canvas and 17.5 to 18.6 MB of forced-GC heap over cycles 5–35. These figures are descriptive.
+
+Run `API_URL=http://127.0.0.1:8765 python -m tests.load_check local/load.json` from the repository root against a prepared local instance. The raw query plan and single-workload timing tool writes diagnostics under ignored `local/benchmarks/` by default. Use `python -m tests.benchmark` to run it. Both scripts require the fictional workspace and trusted India model artifact.
+
+Use `python tests/release_browser.py` for the prepared, read-only workflow. Set `APP_URL` when using a custom frontend port. The import and review browser scripts write records. Point them at an isolated database and opt in with `DISPOSABLE_DB=yes`. Two model checks require locally prepared artifacts, so clean CI checkouts report skips there.
