@@ -180,8 +180,8 @@ export function Help({
       {welcome && (
         <>
           <p>
-            Explore a fictional sales organization. Follow a deal through time
-            and see the evidence behind each revenue decision.
+            Why did the ₹12 lakh Lotus Logistics deal fall through? Rewind the
+            fictional deal to see what the team knew at each stage.
           </p>
           <div className="term-value">
             {deals.toLocaleString("en-IN")} opportunities ·{" "}

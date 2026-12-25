@@ -978,7 +978,6 @@ export function Business({
                   value={compactCurrency(t.average)}
                 />
               </div>
-              {/* Hero Visualization Row (Above the Fold!) */}
               <div className="overview-hero">
                 {revMode === "realized" && forecastData?.history?.length ? (
                   <Plot
