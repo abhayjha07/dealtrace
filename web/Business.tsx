@@ -1,3 +1,4 @@
+import { RevenueField } from "./RevenueField";
 import { INDIA, label } from "./sources";
 import { Explain } from "./Help";
 import { download } from "./download";
@@ -441,8 +442,8 @@ export function Business({
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
-      {/* Page Title & Clean Context */}
-      <div className="page-header">
+      <div className="page-header revenue-title">
+        <RevenueField />
         <div>
           <h1>
             {page === "Overview"

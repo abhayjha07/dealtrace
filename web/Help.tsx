@@ -1,3 +1,4 @@
+import { RevenueField } from "./RevenueField";
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { Info, X, Compass, ScanLine, ArrowRight } from "lucide-react";
 import "./help.css";
@@ -172,7 +173,10 @@ export function Help({
           <X />
         </button>
       </div>
-      <h2>{title}</h2>
+      <div className="welcome-title">
+        <RevenueField />
+        <h2>{title}</h2>
+      </div>
       {welcome && (
         <>
           <p>

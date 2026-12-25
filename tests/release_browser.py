@@ -51,7 +51,7 @@ def walkthrough(browser_name):
     page.get_by_text("Explore independently", exact=True).click()
     page.locator(".kpi-grid").wait_for()
     print(browser_name, "KPIs", round((perf_counter() - t) * 1000))
-    page.locator("canvas").first.wait_for()
+    page.locator("canvas:not(.dot-grid__canvas)").first.wait_for()
     print(browser_name, "chart", round((perf_counter() - t) * 1000))
     snap("overview")
 
@@ -84,7 +84,7 @@ def walkthrough(browser_name):
 
     nav("Forecast")
     page.locator(".kpi-grid").wait_for()
-    page.locator("canvas").first.wait_for()
+    page.locator("canvas:not(.dot-grid__canvas)").first.wait_for()
     if browser_name == "chromium":
         with page.expect_download() as pdf:
             click("Forecast PDF")
@@ -142,7 +142,7 @@ def walkthrough(browser_name):
     page.reload()
     page.locator(".kpi-grid").wait_for()
     assert page.locator("html").get_attribute("data-theme") == "dark"
-    page.locator("canvas").first.wait_for()
+    page.locator("canvas:not(.dot-grid__canvas)").first.wait_for()
     snap("dark")
     page.get_by_title("Toggle theme").click()
 

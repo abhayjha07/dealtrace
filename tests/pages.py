@@ -49,14 +49,14 @@ with sync_playwright() as pw:
                 "ms",
                 p.locator(".kpi-grid").inner_text()[:130].replace("\n", " "),
             )
-            p.locator("canvas").first.wait_for()
+            p.locator("canvas:not(.dot-grid__canvas)").first.wait_for()
             p.wait_for_timeout(500)
             if os.getenv("CAPTURE_DEMOS") == "yes":
                 p.screenshot(path=f"docs/media/public-{width}.png")
             assert p.evaluate("document.documentElement.scrollWidth<=innerWidth+1")
             assert "Import CSV" not in p.locator("body").inner_text()
             nav("Analytics")
-            p.locator("canvas").first.wait_for()
+            p.locator("canvas:not(.dot-grid__canvas)").first.wait_for()
             p.get_by_title("Toggle data table").first.click()
             p.get_by_title("Show chart").first.click()
             nav("Opportunities")
